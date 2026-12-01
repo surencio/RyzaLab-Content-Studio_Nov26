@@ -4574,6 +4574,7 @@ function Editor({
                 <NewsletterTemplateExport key={c.id} contentId={c.id} title={title} text={text}
                   local={local} revision={c.revision} selectionDisabled={readOnly || c.state !== "draft"}
                   onTemplateChange={local ? undefined : () => refresh(true)}
+                  onConfirmFormat={local || readOnly ? undefined : id => send({ type: "job.confirm", id })}
                   onAdapt={() => void generateSavedDraft(true)}
                   generationBusy={Boolean(generatingDraft) || busy}
                   adaptingSince={generatingDraft?.kind === "template" ? generatingDraft.startedAt : undefined}

@@ -8,7 +8,12 @@ import { useEffect, useState, type ReactNode } from "react";
 import { newsletterStructureIssue, type NewsletterSection } from "@/lib/studio/newsletter-outline";
 
 type Template = { id: string; name: string };
-type FormatJob = Pick<Job, "id" | "state" | "outputStatus" | "error">;
+type FormatJob = Pick<Job, "id" | "state" | "outputStatus" | "error" | "estimate">;
+class FormattingApprovalRequired extends Error {
+  constructor(readonly job: FormatJob) {
+    super("Approve the saved formatting request in Generation activity, then download again.");
+  }
+}
 type Library = { templates: Template[]; selected: string | null; outline: NewsletterSection[]; formatJob?: FormatJob };
 export const newsletterTemplateEndpoint = "/api/studio/local/newsletter";
 
@@ -47,8 +52,10 @@ export async function downloadTemplatedNewsletter(contentId: string, templateId:
   const anchor = document.createElement("a");
   anchor.href = url;
   anchor.download = newsletterFilename(title, format);
+  document.body.appendChild(anchor);
   anchor.click();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  anchor.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 30000);
 }
 
 export async function prepareNewsletterExport(send: (command: Command) => Promise<unknown>, draft: Content, templateId: string) {
@@ -67,7 +74,7 @@ export async function prepareHostedNewsletterExport(send: (command: Command) => 
   if (library.selected !== templateId) throw new Error("The selected template changed. Refresh before exporting.");
   let job = library.formatJob;
   if (job?.state === "succeeded" && job.outputStatus === "ready") return;
-  if (!job || !["queued", "running", "awaiting_confirmation", "unknown"].includes(job.state)) {
+  if (!job) {
     const idempotencyKey = crypto.randomUUID();
     const result = await send({
       type: "content.generate", contentId: draft.id, expectedRevision: draft.revision, kind: "text",
@@ -78,7 +85,7 @@ export async function prepareHostedNewsletterExport(send: (command: Command) => 
   if (!job) throw new Error("Check Generation activity for the saved formatting request.");
   for (let attempt = 0; attempt < 30; attempt++) {
     if (job.state === "succeeded" && job.outputStatus === "ready") return;
-    if (job.state === "awaiting_confirmation") throw new Error("Confirm the formatting request in Generation activity, then download again.");
+    if (job.state === "awaiting_confirmation") throw new FormattingApprovalRequired(job);
     if (job.state !== "queued" && job.state !== "running")
       throw new Error(job.error || "The formatting request could not produce an export. Check Generation activity.");
     await new Promise(resolve => setTimeout(resolve, 4000));
@@ -89,7 +96,7 @@ export async function prepareHostedNewsletterExport(send: (command: Command) => 
 }
 
 export function NewsletterTemplateExport({
-  local = true, revision, selectionDisabled = false, onTemplateChange, contentId, title, text, children, onAdapt, generationBusy, adaptingSince, adaptDisabled, draftDirty, savingDraft, adaptError, unsavedImage, onFormatExport,
+  local = true, revision, selectionDisabled = false, onTemplateChange, contentId, title, text, children, onAdapt, generationBusy, adaptingSince, adaptDisabled, draftDirty, savingDraft, adaptError, unsavedImage, onFormatExport, onConfirmFormat,
 }: {
   local?: boolean;
   revision?: number;
@@ -108,6 +115,7 @@ export function NewsletterTemplateExport({
   adaptError?: string;
   unsavedImage: boolean;
   onFormatExport: (templateId: string) => Promise<string>;
+  onConfirmFormat?: (jobId: string) => Promise<unknown>;
 }) {
   const [library, setLibrary] = useState<Library>({ templates: [], selected: null, outline: [] });
   const [busy, setBusy] = useState(false);
@@ -116,6 +124,8 @@ export function NewsletterTemplateExport({
   const [libraryLoaded, setLibraryLoaded] = useState(false);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
+  const approval = !local && structureIssue && library.formatJob?.state === "awaiting_confirmation"
+    ? library.formatJob : undefined;
   const structureIssue = library.selected && text.trim() ? newsletterStructureIssue(library.outline, text) : undefined;
   const libraryQuery = `?contentId=${encodeURIComponent(contentId)}`;
 
@@ -127,7 +137,7 @@ export function NewsletterTemplateExport({
       .catch((cause) => { if (!controller.signal.aborted) setError(String(cause.message)); })
       .finally(() => { if (!controller.signal.aborted) setLoading(false); });
     return () => controller.abort();
-  }, [local, libraryQuery]);
+  }, [local, libraryQuery, revision]);
 
   async function perform(work: () => Promise<void>) {
     setBusy(true);
@@ -136,7 +146,9 @@ export function NewsletterTemplateExport({
     try {
       await work();
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Newsletter template request failed.");
+      if (cause instanceof FormattingApprovalRequired && onConfirmFormat)
+        setLibrary(previous => ({ ...previous, formatJob: cause.job }));
+      else setError(cause instanceof Error ? cause.message : "Newsletter template request failed.");
     } finally {
       setBusy(false);
     }
@@ -175,6 +187,8 @@ export function NewsletterTemplateExport({
     try {
       const formatted = structureIssue ? await onFormatExport(library.selected) : text;
       await downloadTemplatedNewsletter(contentId, library.selected, title, formatted, format, local ? undefined : revision);
+      setLibrary(previous => ({ ...previous, formatJob: undefined }));
+      setMessage(format === "docx" ? "Word download started." : "PDF download started.");
     } finally {
       setFormatting(false);
     }
@@ -223,7 +237,16 @@ export function NewsletterTemplateExport({
           )}
           {structureIssue && <p>Studio will adapt the existing copy to the template’s sections and tables for the download. This uses your writing connection and keeps the editor draft intact.</p>}
           <div className="s-actions">
-            <button type="button" className="s-btn" disabled={busy || generationBusy || unsavedImage || Boolean((!local || structureIssue) && draftDirty) || !text.trim()} onClick={() => void perform(() => download("docx"))}>Download newsletter DOCX</button>
+            <button type="button" className="s-btn" disabled={busy || generationBusy || unsavedImage || Boolean((!local || structureIssue) && draftDirty) || !text.trim()}
+              onClick={() => void perform(async () => {
+                if (approval && onConfirmFormat) {
+                  await onConfirmFormat(approval.id);
+                  setLibrary(previous => ({ ...previous, formatJob: undefined }));
+                }
+                await download("docx");
+              })}>
+              {approval && onConfirmFormat ? `Approve up to $${(approval.estimate / 100).toFixed(2)} and download DOCX` : "Download newsletter DOCX"}
+            </button>
             {local && <button type="button" className="s-btn s-primary" disabled={busy || generationBusy || unsavedImage || Boolean(structureIssue && draftDirty) || !text.trim()} onClick={() => void perform(() => download("pdf"))}>Download newsletter PDF</button>}
           </div>
           {(!local || structureIssue) && draftDirty && <p role="status">Save the draft before formatting it for download.</p>}

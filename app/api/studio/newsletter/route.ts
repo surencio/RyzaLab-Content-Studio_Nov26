@@ -38,14 +38,14 @@ export async function GET(req: NextRequest) {
     if (jobId) {
       const job = draft.newsletterTemplateId && formattedNewsletterJob(state, draft.id, draft.revision, draft.newsletterTemplateId, contentId.parse(jobId));
       if (!job) throw new StudioError(404, "Saved formatting request unavailable for this template and revision.");
-      return NextResponse.json({ id: job.id, state: job.state, outputStatus: job.outputStatus, error: job.error }, { headers });
+      return NextResponse.json({ id: job.id, state: job.state, outputStatus: job.outputStatus, error: job.error, estimate: job.estimate }, { headers });
     }
     const { data, error } = await db.from("studio_newsletter_templates").select("id,name").order("name");
     if (error) throw new StudioError(503, "The newsletter template library is unavailable. Check the Supabase migration.");
     const selected = draft.newsletterTemplateId ?? null;
     const job = selected ? formattedNewsletterJob(state, draft.id, draft.revision, selected) : undefined;
     return NextResponse.json({
-      templates: data, selected, formatJob: job && { id: job.id, state: job.state, outputStatus: job.outputStatus, error: job.error }, outline: selected ? await hostedNewsletterOutline(db, selected) : [],
+      templates: data, selected, formatJob: job && { id: job.id, state: job.state, outputStatus: job.outputStatus, error: job.error, estimate: job.estimate }, outline: selected ? await hostedNewsletterOutline(db, selected) : [],
     }, { headers });
   } catch (error) { return failure(error); }
 }
