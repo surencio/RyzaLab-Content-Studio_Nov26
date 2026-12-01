@@ -14,6 +14,7 @@ export function ReviewHistory({
   AssetMedia,
   onPlan,
   onExport,
+  onOpenLinkedIn,
 }: {
   state: StudioState;
   AssetMedia: ComponentType<{
@@ -22,6 +23,7 @@ export function ReviewHistory({
   }>;
   onPlan: (pkg: Package) => void;
   onExport: (pkg: Package) => void;
+  onOpenLinkedIn?: (pkg: Package) => void;
 }) {
   const [status, setStatus] = useState<"published" | "approved">("published"),
     [period, setPeriod] = useState("latest"),
@@ -114,6 +116,12 @@ export function ReviewHistory({
             >
               Preview
             </button>
+            {r.package && r.status === "approved" && r.package.channel === "LinkedIn" &&
+              !isLongForm(r.package.channel, r.package.format) && onOpenLinkedIn && (
+                <button className="s-btn" onClick={() => onOpenLinkedIn(r.package!)}>
+                  LinkedIn publishing handoff
+                </button>
+              )}
             {r.package && r.status === "approved" && (
               <button className="s-btn" onClick={() => onPlan(r.package!)}>
                 Plan publication

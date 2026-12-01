@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import type { Package } from "@/lib/studio/types";
-import { exportContentDocument } from "@/lib/studio/exports";
+import { downloadImageAsset, exportContentDocument } from "@/lib/studio/exports";
 import { isLongForm } from "@/lib/studio/channel-writing";
 
 export function PublicationHandoff({
@@ -17,16 +17,27 @@ export function PublicationHandoff({
     dialog.current?.showModal();
   }, []);
   const newsletter = isLongForm(pkg.channel, pkg.format);
-  async function copy() {
+  const linkedInPost = pkg.channel === "LinkedIn" && !newsletter;
+  async function copy(openingLinkedIn = false) {
     try {
       await navigator.clipboard.writeText(pkg.text);
       setMessage(
-        "Approved content copied. Paste it into your publishing platform.",
+        openingLinkedIn
+          ? "Approved text copied. In LinkedIn, choose Start a post and paste it."
+          : "Approved content copied. Paste it into your publishing platform.",
       );
     } catch {
       setMessage(
         "Copy was unavailable. Select and copy the approved text below.",
       );
+    }
+  }
+  async function downloadPostImage() {
+    if (!pkg.media.imageUrl) return;
+    try {
+      await downloadImageAsset(pkg.media.imageUrl, "linkedin-post-image");
+    } catch (e) {
+      setMessage(e instanceof Error ? e.message : "Image download failed.");
     }
   }
   async function download(format: "docx" | "pdf") {
@@ -52,22 +63,29 @@ export function PublicationHandoff({
       <div style={{ padding: 24 }}>
         <h3>{pkg.title}</h3>
         <p>
-          Your review decision is saved. Copy or download the approved content
-          and publish it on your platform.
+          {linkedInPost
+            ? "In LinkedIn, choose Start a post, paste the approved text, attach the image if needed, then review and publish."
+            : "Your review decision is saved. Copy or download the approved content and publish it on your platform."}
         </p>
         <div className="s-actions">
-          <button className="s-btn s-primary" onClick={() => void copy()}>
+          <button className={linkedInPost ? "s-btn" : "s-btn s-primary"} onClick={() => void copy()}>
             Copy approved content
           </button>
-          {pkg.channel === "LinkedIn" && (
+          {linkedInPost && (
             <a
-              className="s-btn"
+              className="s-btn s-primary"
               href="https://www.linkedin.com/feed/"
+              onClick={() => void copy(true)}
               target="_blank"
               rel="noopener noreferrer"
             >
-              Open LinkedIn
+              Copy post &amp; open LinkedIn
             </a>
+          )}
+          {linkedInPost && pkg.media.imageUrl && (
+            <button className="s-btn" onClick={() => void downloadPostImage()}>
+              Download approved image
+            </button>
           )}
           {newsletter && (
             <>
@@ -85,10 +103,7 @@ export function PublicationHandoff({
           <summary>Approved text</summary>
           <p style={{ whiteSpace: "pre-wrap" }}>{pkg.text}</p>
         </details>
-        <p>
-          This app uses manual publishing. This version is approved; it has not
-          been sent to {pkg.channel}.
-        </p>
+
       </div>
     </dialog>
   );

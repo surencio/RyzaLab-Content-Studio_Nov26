@@ -140,8 +140,10 @@ function download(blob: Blob, name: string) {
   anchor.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
-export async function downloadImageAsset(source: string) {
-  download(await assetBlob(source), "ryzalab-concept.png");
+export async function downloadImageAsset(source: string, name = "ryzalab-concept") {
+  const blob = await assetBlob(source);
+  const format = blob.type.slice("image/".length);
+  download(blob, `${name}.${format === "jpeg" ? "jpg" : format}`);
 }
 export function serializeProject(media: MediaProject): string {
   const output = JSON.stringify(

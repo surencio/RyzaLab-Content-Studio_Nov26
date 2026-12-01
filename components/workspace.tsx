@@ -2561,7 +2561,7 @@ export default function Workspace() {
                   thoughtful review here.
                 </Empty>
               )}
-              <ReviewHistory state={state} AssetMedia={AssetMedia} onPlan={pkg=>scheduleForm(pkg.contentId,pkg.id,pkg)} onExport={pkg=>void exportPostPackage(pkg).catch(e=>setLocalError(String(e)))}/>
+              <ReviewHistory state={state} AssetMedia={AssetMedia} onOpenLinkedIn={setReadyPackage} onPlan={pkg=>scheduleForm(pkg.contentId,pkg.id,pkg)} onExport={pkg=>void exportPostPackage(pkg).catch(e=>setLocalError(String(e)))}/>
 
             </>
           )}
