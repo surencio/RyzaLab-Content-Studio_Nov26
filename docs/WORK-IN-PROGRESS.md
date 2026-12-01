@@ -625,6 +625,6 @@ All353 domain tests, corrected production build/TypeScript, full production app 
 ## Studio image providers, short-form video, and AI setup
 
 - Hosted images can select a validated OpenAI GPT Image or Gemini 3 Pro Image connection. Exact model pricing and workspace budget checks remain in effect. A live paid Gemini check is pending.
-- Create has a shared Video planning area for Instagram Reels and YouTube Shorts. Hosted clip generation and 30–120 second MP4 assembly remain pending.
+- The production board opens a shared AI Video workspace in Create. A single form saves a new brief, idea, approved post, or draft as context for AI script writing. Hosted clip generation and 30–120 second MP4 assembly remain pending.
 - A token-priced model can reuse its verified rate across Ideas, Text, and Review. Automatic verified pricing for newly configured models and a unified setup screen remain pending.
 - Keep this work local until the user explicitly confirms a push or deployment. Commits use hello@ryzalab.com.

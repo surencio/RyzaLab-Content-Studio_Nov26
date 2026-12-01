@@ -1,3 +1,4 @@
+import { canReadNewsletterSource } from "./newsletter-source";
 import {parseDocumentLayout} from "./document-layout";
 import {eligibleEvidence,eligibleReferences,eligibleSourceReferences} from "./source-policy";
 import {documentSections} from "./document-sections";
@@ -918,6 +919,32 @@ export function applyCommand(
     }
     case "content.create": {
       need("content.create", { channel: c.channel, account: c.account });
+      let videoBrief: Content["videoBrief"];
+      if (c.videoBrief) {
+        if (c.format !== "Video" || !["Instagram", "YouTube"].includes(c.channel) ||
+            (!c.videoBrief.context && !c.videoBrief.source))
+          bad("Choose a video destination and add context or select a source.");
+        const prior = s.contents.find(draft => draft.createdBy === actor.email &&
+          draft.videoBrief?.requestKey === c.videoBrief!.requestKey);
+        if (prior) return structuredClone(input);
+        const selection = c.videoBrief.source;
+        let source: NonNullable<Content["videoBrief"]>["source"];
+        if (selection?.kind === "idea") {
+          const item = s.ideas.find(idea => idea.id === selection.id);
+          if (!item || item.state === "rejected") bad("Choose an available idea.");
+          need("read", { channel: item.channel });
+          source = { ...selection, title: item.title, text: item.brief };
+        } else if (selection) {
+          const approved = selection.kind === "package" ? s.packages.find(pkg => pkg.id === selection.id) : undefined;
+          if (selection.kind === "package" && !approved) bad("Choose an available approved post.");
+          const sourceDraft = content(approved?.contentId ?? selection.id, "read");
+          if (sourceDraft.deletedAt || !canReadNewsletterSource(s, actor, sourceDraft))
+            bad("The selected video source is unavailable.");
+          const item = approved ?? sourceDraft;
+          source = { ...selection, title: item.title, text: item.text.slice(0, 12000) };
+        }
+        videoBrief = { ...c.videoBrief, source };
+      }
       if (
         c.ideaId &&
         !s.ideas.some((i) => i.id === c.ideaId && i.state === "approved")
@@ -932,6 +959,7 @@ export function applyCommand(
         text: "",
         metadata: "",
         media: structuredClone(EMPTY_MEDIA),
+        ...(videoBrief ? { videoBrief } : {}),
         ideaId: c.ideaId,
         pipelineBriefId:s.ideas.find(i=>i.id===c.ideaId)?.pipelineBriefId,
         pipelineSnapshot:s.ideas.find(i=>i.id===c.ideaId)?.pipelineSnapshot,

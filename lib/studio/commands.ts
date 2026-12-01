@@ -192,6 +192,12 @@ export const commandSchema = z.discriminatedUnion("type", [
     title: short,
     format: short,
     ideaId: id.optional(),
+    videoBrief: z.object({
+      requestKey: id,
+      context: z.string().trim().max(12000),
+      duration: z.number().int().min(30).max(120),
+      source: z.object({ kind: z.enum(["idea", "content", "package"]), id }).optional(),
+    }).optional(),
     account: z.string().max(200).optional(),
   }),
   command("newsletter.compose", {title:short,outline:z.string().trim().min(1).max(12000),sources:z.array(newsletterInputSchema).min(2, "Select at least two newsletter sources.").max(10),requestKey:id}),

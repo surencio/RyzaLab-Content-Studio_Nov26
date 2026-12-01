@@ -259,6 +259,12 @@ export interface Content {
   newsletterTemplateId?: string;
   newsletterRequestKey?: string;
   newsletterRequestHash?: string;
+  videoBrief?: {
+    requestKey: string;
+    context: string;
+    duration: number;
+    source?: { kind: "idea" | "content" | "package"; id: string; title: string; text: string };
+  };
   newsletterSource?: { kind: "idea" | "content"; id: string; channel: Channel; title: string; text: string; metadata: string; revision?: number; researchJobIds?: string[]; sourceReferences?: string[]; capturedAt: string };
   assignedTo: string;
   revision: number;

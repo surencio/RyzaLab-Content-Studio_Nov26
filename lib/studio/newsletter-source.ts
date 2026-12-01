@@ -8,6 +8,18 @@ export function canReadNewsletterSource(
   actor: Actor,
   content: Content,
 ) {
+  const videoSource = content.videoBrief?.source;
+  if (videoSource?.kind === "idea") {
+    const idea = state.ideas.find(item => item.id === videoSource.id);
+    if (!idea || !can(state, actor, "read", { channel: idea.channel })) return false;
+  } else if (videoSource) {
+    const sourceId = videoSource.kind === "package"
+      ? state.packages.find(pkg => pkg.id === videoSource.id)?.contentId : videoSource.id;
+    const draft = state.contents.find(item => item.id === sourceId && !item.deletedAt);
+    if (!draft || !can(state, actor, "read", {
+      channel: draft.channel, account: draft.account, contentId: draft.id, assignedTo: draft.assignedTo,
+    })) return false;
+  }
   for (const source of content.newsletterSources || []) {
     if (source.kind === "content") {
       const original = state.contents.find(

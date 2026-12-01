@@ -5,6 +5,7 @@ import {NewsletterSources} from "./newsletter-sources";
 import {NewsletterComposer} from "./newsletter-composer";
 import { NewsletterTemplateExport, prepareNewsletterExport, prepareHostedNewsletterExport } from "./newsletter-template-export";
 import { LocalMediaAssistant } from "./local-media-assistant";
+import {VideoComposer} from "./video-composer";
 import {ImageAssistant} from "./image-assistant";
 import {parseDocumentLayout} from "@/lib/studio/document-layout";
 import {ReviewHistory} from "./review-history";
@@ -1832,7 +1833,13 @@ export default function Workspace() {
                 <Grid2X2 size={15} />
                 All channels
               </button>
-              {CHANNELS.map((c) => [
+              {CHANNELS.filter(c => !(page === "Home" && layout === "board" && c === "YouTube")).map((c) => [
+                page === "Home" && layout === "board" && c === "Instagram" ? (
+                  <button key="ai-video" type="button" onClick={() => {
+                    move("Create");
+                    setCreateSection("Video");
+                  }}><Video size={15} /> AI Video</button>
+                ) :
                 <button
                   key={c}
                   className={channel === c ? "s-selected" : ""}
@@ -2461,7 +2468,7 @@ export default function Workspace() {
                 <nav className="s-create-tabs" aria-label="Create sections">
                   {(["Drafts", "Pipeline briefs", "Video", ...(allowed("content.create", { channel: "Newsletter", account: "RyzaLab" }) ? ["Newsletter"] : [])] as (typeof createSection)[]).map(section => (
                     <button key={section} type="button" className="s-btn" aria-pressed={createSection === section}
-                      onClick={() => setCreateSection(section)}>{section}</button>
+                      onClick={() => setCreateSection(section)}>{section === "Video" ? "AI Video" : section}</button>
                   ))}
                   {createSection === "Drafts" && allowed("content.create", { channel: "LinkedIn" }) && (
                     <button type="button" className="s-btn" disabled={readOnly || busy}
@@ -2478,14 +2485,9 @@ export default function Workspace() {
                   <section className="s-panel s-panel-padding" aria-label="Instagram and YouTube video workspace">
                     <h2>Short-form video</h2>
                     <p>Plan a 30-second to 2-minute vertical video for Instagram Reels or YouTube Shorts.</p>
-                    <div className="s-actions">
-                      {(["Instagram", "YouTube"] as const).filter(destination => allowed("content.create", {channel: destination})).map(destination => (
-                        <button type="button" className="s-btn" key={destination} disabled={readOnly || busy}
-                          onClick={() => newContent(undefined, undefined, destination, "Video")}>
-                          {destination === "Instagram" ? "Create Instagram Reel" : "Create YouTube Short"}
-                        </button>
-                      ))}
-                    </div>
+                    <VideoComposer state={state}
+                      destinations={(["Instagram", "YouTube"] as const).filter(destination => allowed("content.create", {channel: destination, account: "RyzaLab"}))}
+                      disabled={readOnly || busy} send={send} open={openContent} />
                     <CreateDrafts contents={liveContents.filter(draft => ["Instagram", "YouTube"].includes(draft.channel) && draft.format === "Video")}
                       packages={state.packages} schedules={state.schedules} channel={videoChannel} channels={["Instagram", "YouTube"]}
                       setChannel={setVideoChannel} layout={createLayout} setLayout={setCreateLayout} open={openContent} />
@@ -4506,6 +4508,10 @@ function Editor({
           {tab === "Write" && (
             <div className="s-writing">
               <NewsletterSources content={c}/>
+              {c.videoBrief && <details className="s-version">
+                <summary>Video brief · {c.videoBrief.duration} seconds{c.videoBrief.source ? ` · ${c.videoBrief.source.title}` : ""}</summary>
+                {c.videoBrief.context && <p style={{whiteSpace: "pre-wrap"}}>{c.videoBrief.context}</p>}
+              </details>}
               {c.newsletterSource && <details className="s-version"><summary>Newsletter source · {c.newsletterSource.channel} · {c.newsletterSource.title}</summary><p>Saved source snapshot{c.newsletterSource.revision ? ` · revision ${c.newsletterSource.revision}` : ""}. Use this as reference for manual writing or AI adaptation.</p><div style={{whiteSpace:"pre-wrap"}}>{c.newsletterSource.text}</div><p>{c.newsletterSource.metadata}</p></details>}
               {local && c.state === "draft" && (
                 <>
@@ -5005,6 +5011,9 @@ function Editor({
           )}
           {tab === "Video & audio" && (
             <div className="s-media-editor">
+              {c.videoBrief && <button className="s-btn" type="button" onClick={() => setTab("Write")}>
+                {c.text.trim() ? "Open video script" : "Write video script with AI"}
+              </button>}
               {local ? (
                 <LocalMediaAssistant
                   kind="video" content={c} jobs={state.jobs.filter((job) => job.contentId === c.id && job.kind === "video")}
@@ -5021,7 +5030,7 @@ function Editor({
                 <Video size={17} />
                 <span>
                   {c.format === "Video" && ["Instagram", "YouTube"].includes(c.channel) &&
-                    `Planned duration: ${Math.round(media.scenes.reduce((total, item) => total + item.duration, 0))}s. Target: 30–120s. `}
+                    `Planned duration: ${Math.round(media.scenes.reduce((total, item) => total + item.duration, 0))}s. Target: ${c.videoBrief?.duration ? c.videoBrief.duration + "s" : "30–120s"}. `}
                   Edit the complete scene plan and original source references.
                   Video rendering and voice generation need a configured
                   provider.
