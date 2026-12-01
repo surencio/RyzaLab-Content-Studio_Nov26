@@ -55,12 +55,12 @@ export function PostPreview({
       aria-label={review ? "Saved content preview" : undefined}
       onClose={onClose}
     >
-      <div className="s-review-dialog-heading">
+      {!review && <div className="s-review-dialog-heading">
         <h2 id={heading}>{channel} post preview</h2>
         <button className="s-btn" onClick={() => dialog.current?.close()}>
           Close preview
         </button>
-      </div>
+      </div>}
       <div className="s-review-dialog-body">
         {!review && <p>
           Approximate feed appearance ·{" "}
@@ -73,9 +73,12 @@ export function PostPreview({
               {(account || "R").slice(0, 1)}
             </div>
             <div>
-              <strong>{account || "Account not selected"}</strong>
-              <div>{status} · {channel}</div>
+              {review ? <>
+                <h2 id={heading}>{account || "Account not selected"}</h2>
+                <div className="s-preview-meta"><span>{channel}</span>{status && <span>{status}</span>}<span>Read-only preview</span></div>
+              </> : <><strong>{account || "Account not selected"}</strong><div>{channel}</div></>}
             </div>
+            {review && <button className="s-btn s-preview-close" onClick={() => dialog.current?.close()}>Close preview</button>}
           </header>
           {title && (titleFirst || article || review) && <h3 className="s-feed-title">{title}</h3>}
           {imageFirst && !slide && media.imageUrl && <div className="s-feed-media"><AssetMedia source={media.imageUrl} /></div>}
@@ -173,8 +176,9 @@ export function PostPreview({
             </section>
           )}
         </article>
-        {publicationUrl && <footer className="s-actions">
-          <a className="s-btn" href={publicationUrl} target="_blank" rel="noopener noreferrer">Open published content</a>
+        {(review || publicationUrl) && <footer className="s-preview-footer">
+          {review && <span>{text.length.toLocaleString()} characters</span>}
+          {publicationUrl && <a className="s-btn" href={publicationUrl} target="_blank" rel="noopener noreferrer">Open published content</a>}
         </footer>}
       </div>
     </dialog>

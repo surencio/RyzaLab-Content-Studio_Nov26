@@ -1,10 +1,8 @@
 "use client";
-import { groupedStudioChannels, matchesStudioChannel, type StudioChannelFilter } from "@/lib/studio/channel-filter";
 
 import { useState } from "react";
-import { ACTIVE_CHANNELS } from "@/lib/studio/active-channels";
 import { writingFormatLabel } from "@/lib/studio/channel-writing";
-import type { Channel, Content, StudioState } from "@/lib/studio/types";
+import type { Content, StudioState } from "@/lib/studio/types";
 import { BudgetPagination } from "./budget-section";
 import "./create-drafts.css";
 
@@ -48,15 +46,11 @@ function DraftLane({ status, rows, open }: {
 }
 
 export function CreateDrafts({
-  contents, packages, schedules, channel, setChannel, layout, setLayout, open, channels = ACTIVE_CHANNELS, groupVideo = true,
+  contents, packages, schedules, layout, setLayout, open,
 }: {
   contents: Content[];
   packages: StudioState["packages"];
   schedules: StudioState["schedules"];
-  channel: StudioChannelFilter;
-  channels?: readonly Channel[];
-  setChannel: (channel: StudioChannelFilter) => void;
-  groupVideo?: boolean;
   layout: CreateLayout;
   setLayout: (layout: CreateLayout) => void;
   open: (draft: Content) => void;
@@ -83,7 +77,6 @@ export function CreateDrafts({
   });
   const formats = [...new Set(contents.map(content => writingFormatLabel(content.format, content.channel)))].sort();
   const matches = rows.filter(({ content, status: rowStatus }) =>
-    matchesStudioChannel(channel, content.channel) &&
     (status === "All statuses" || rowStatus === status) &&
     (!format || writingFormatLabel(content.format, content.channel) === format) &&
     content.title.toLowerCase().includes(query.trim().toLowerCase()),
@@ -108,10 +101,6 @@ export function CreateDrafts({
       <div className="s-create-filters">
         <label>Search drafts<input type="search" value={query}
           onChange={event => { setQuery(event.target.value); setPage(0); }} /></label>
-        <label>Channel<select value={channel}
-          onChange={event => { setChannel(event.target.value as StudioChannelFilter); setPage(0); }}>
-          {["All channels", ...(groupVideo ? groupedStudioChannels(channels) : channels)].map(option => <option key={option}>{option}</option>)}
-        </select></label>
         <label>Status<select value={status} onChange={event => {
           setStatus(event.target.value as typeof status); setPage(0);
         }}>{["All statuses", ...statuses].map(option => <option key={option}>{option}</option>)}</select></label>
@@ -129,7 +118,7 @@ export function CreateDrafts({
           <div className="s-create-lanes">
             {statuses.filter(value => status === value || (status === "All statuses" &&
               (value !== "Published" && value !== "Approved" || matches.some(row => row.status === value))))
-              .map(value => <DraftLane key={`${value}:${channel}:${format}:${query}:${sort}`} status={value}
+              .map(value => <DraftLane key={`${value}:${format}:${query}:${sort}`} status={value}
                 rows={matches.filter(row => row.status === value)} open={open} />)}
           </div>
         ) : (

@@ -45,6 +45,7 @@ export async function automaticIdeaResearch(
       previous.ideaPurpose !== input.purpose ||
       old?.pipeline?.id !== input.pipelineBriefId ||
       old?.topic !== input.topic ||
+      old?.format !== input.format ||
       old?.audience !== input.audience ||
       old?.quantity !== input.quantity ||
       old?.sourceText !== input.sourceText

@@ -13,12 +13,14 @@ import {
   type StudioState,
 } from "@/lib/studio/types";
 import { completeSavedIdeaCards } from "@/lib/studio/idea-recovery";
+import { writingFormat } from "@/lib/studio/channel-writing";
 import { parseGeneratedIdeas } from "@/lib/studio/idea-generation";
 import { IdeaEvidence, SourceReferences } from "./idea-evidence";
 export function IdeaComposer({
   mode,
   initialBriefId,
   initialChannel,
+  initialFormat,
   state,
   actor,
   demo,
@@ -33,6 +35,7 @@ export function IdeaComposer({
   onSaved?: (message: string) => void;
   mode: "generate" | "manual";
   initialChannel: Channel;
+  initialFormat?: "Article" | "Text post";
   state: StudioState;
   actor: Actor;
   demo: boolean;
@@ -42,7 +45,7 @@ export function IdeaComposer({
   close: () => void;
   openContent: (idea: Idea, format?: "Article") => Promise<boolean>;
 }) {
-  const resumed=!demo?state.jobs.find(j=>j.kind==="ideas"&&!j.contentId&&j.channel===initialChannel&&j.createdBy===actor.email&&j.ideaPurpose===(mode==="manual"?"manual_assistance":undefined)&&["queued","running","awaiting_confirmation","unknown"].includes(j.state)):undefined;
+  const resumed=!demo?state.jobs.find(j=>j.kind==="ideas"&&!j.contentId&&j.channel===initialChannel&&(writingFormat(j.prompt) ?? (j.channel === "LinkedIn" ? "Text post" : undefined))===(initialFormat ?? (initialChannel === "LinkedIn" ? "Text post" : undefined))&&j.createdBy===actor.email&&j.ideaPurpose===(mode==="manual"?"manual_assistance":undefined)&&["queued","running","awaiting_confirmation","unknown"].includes(j.state)):undefined;
   let resumeInput:{topic?:string;audience?:string;sourceText?:string;quantity?:number;pipeline?:{id?:string}}={};try{resumeInput=resumed?JSON.parse(resumed.prompt):{};}catch{}
   const [selectedResearch,setSelectedResearch]=useState<string[]>([]);
   const [pipelineBriefId,setPipelineBriefId]=useState(initialBriefId||resumeInput.pipeline?.id);
@@ -74,6 +77,7 @@ export function IdeaComposer({
     job && ["unknown", "failed", "blocked"].includes(job.state),
   );
   const working = busy || pending;
+  const format = channel === "LinkedIn" ? initialFormat : undefined;
   async function checkStatus(clearRequestError=false){try{await refreshRef.current(clearRequestError);setLastChecked(Date.now());setSyncError("");if(clearRequestError)setError("");}catch{setSyncError("Status could not be refreshed. No new AI request was made.");}}
   useEffect(() => {
     if (demo || !(pending || (busy && submitted))) return;
@@ -132,6 +136,7 @@ export function IdeaComposer({
       audience,
       quantity,
       channel,
+      format,
       mode,
       selectedResearch,
     });
@@ -150,6 +155,7 @@ export function IdeaComposer({
         researchJobIds:selectedResearch,
         purpose: mode === "manual" ? "manual_assistance" : undefined,
         channel,
+        format,
         topic: title.trim(),
         audience: audience.trim() || "Selected channel audience",
         quantity: mode === "manual" ? 1 : quantity,
@@ -194,6 +200,7 @@ export function IdeaComposer({
         title: title.trim(),
         brief,
         channel,
+        format,
         researchJobIds: evidenceIds,
       })) as { state?: StudioState } | undefined;
       const idea = result?.state?.ideas.find(

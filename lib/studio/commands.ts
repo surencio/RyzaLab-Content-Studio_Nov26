@@ -129,6 +129,7 @@ export const commandSchema = z.discriminatedUnion("type", [
     pipelineBriefId: id.optional(),
     automaticResearch: z.boolean().optional(),
     purpose: z.literal("manual_assistance").optional(),
+    format: z.enum(["Article", "Text post"]).optional(),
     channel,
     topic: z.string().min(5).max(4000),
     audience: z.string().min(2).max(500),
@@ -163,7 +164,7 @@ export const commandSchema = z.discriminatedUnion("type", [
   command("research.start", { channel, contentId: id.optional(), query: z.string().trim().min(5).max(2000), idempotencyKey: id }),
   command("idea.recoverCompleteCards", {jobId:id}),
   command("idea.importSavedResult", { jobId: id }),
-  command("idea.create", { pipelineBriefId:id.optional(), title: short, brief: text, channel, researchJobIds:z.array(id).max(5).optional() }),
+  command("idea.create", { pipelineBriefId:id.optional(), title: short, brief: text, channel, format: z.enum(["Article", "Text post"]).optional(), researchJobIds:z.array(id).max(5).optional() }),
   command("idea.stage", {id,stage:z.enum(["new","shortlisted","ready"]),expectedStage:z.enum(["new","shortlisted","ready"])}),
   command("idea.review", {
     id,

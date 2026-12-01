@@ -1,5 +1,5 @@
 "use client";
-import { matchesStudioChannel, type StudioChannelFilter } from "@/lib/studio/channel-filter";
+import { matchesStudioChannel, matchesStudioSection, type StudioSection, type StudioChannelFilter } from "@/lib/studio/channel-filter";
 import { useEffect, useState } from "react";
 import {ACTIVE_CHANNELS} from "@/lib/studio/active-channels";
 import type { Channel, StudioState } from "@/lib/studio/types";
@@ -8,6 +8,7 @@ import "./pipeline.css";
 export function ExistingPipeline({
   state,
   channel,
+  section,
   onIdeas,
   onWrite,
   onImport,
@@ -17,6 +18,7 @@ export function ExistingPipeline({
   initialId?: string;
   state: StudioState;
   channel: StudioChannelFilter;
+  section?: StudioSection;
   onIdeas: (
     b: PipelineBrief,
     mode: "generate" | "manual",
@@ -32,7 +34,7 @@ export function ExistingPipeline({
   useEffect(()=>setTarget(""),[channel]);
   const briefs = (state.pipelineBriefs || []).filter(
     (b) =>
-      (channel !== "AI Video" || matchesStudioChannel(channel, b.channel)) &&
+      (section ? matchesStudioSection(section, b) : channel !== "AI Video" || matchesStudioChannel(channel, b.channel)) &&
       `${b.title} ${b.angle} ${b.externalId}`
         .toLowerCase()
         .includes(search.toLowerCase()),
@@ -58,7 +60,7 @@ export function ExistingPipeline({
           Import calendar
         </button>
       </div>
-      {!(state.pipelineBriefs || []).length ? (
+      {!briefs.length ? (
         <p>
           Your imported calendar titles and angles will appear here. You can
           also start with AI or add an idea manually.

@@ -1,3 +1,4 @@
+import { writingFormat } from "./channel-writing";
 import { canReadNewsletterSource } from "./newsletter-source";
 import {parseDocumentLayout} from "./document-layout";
 import {eligibleEvidence,eligibleReferences,eligibleSourceReferences} from "./source-policy";
@@ -456,6 +457,7 @@ export function applyCommand(
       for (const item of items!)
         s.ideas.unshift({
           ...item,
+          format: writingFormat(job.prompt) ?? item.format,
           ...(job.researchUnavailable ? { sources: [], researchUnavailable: true } : {}),
           ...(job.researchSourceCount !== undefined ? { researchSourceCount: job.researchSourceCount } : {}),
           id: id(),
@@ -643,6 +645,7 @@ export function applyCommand(
         ))
           s.ideas.unshift({
             ...item,
+            format: c.format ?? item.format,
             id: id(),
             channel: c.channel,
             state: "pending",
@@ -735,6 +738,7 @@ export function applyCommand(
         pipelineBriefId:pipeline?.id,pipelineSnapshot:pipeline,
         researchJobIds:c.researchJobIds,
         origin:"manual",
+        format: c.format,
         channel: c.channel,
         state: "pending",
         createdBy: actor.email,

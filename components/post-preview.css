@@ -95,3 +95,46 @@
   min-height: 140px;
   padding-top: 12px;
 }
+
+.studio-v2 dialog.s-review-dialog.s-composer-preview {
+  width: min(880px, calc(100vw - 24px));
+}
+.studio-v2 .s-composer-preview .s-review-dialog-body {
+  padding: 0;
+}
+.studio-v2 .s-composer-preview .s-feed-post {
+  border: 0;
+  border-radius: 0;
+}
+.studio-v2 .s-composer-preview header h2 {
+  margin: 0;
+  font-size: 1.25rem;
+}
+.studio-v2 .s-composer-preview .s-preview-close {
+  margin-left: auto;
+}
+.studio-v2 .s-composer-preview .s-feed-copy {
+  min-height: 220px;
+}
+.studio-v2 .s-preview-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 20px;
+  border-top: 1px solid var(--s-line);
+  color: var(--s-muted);
+}
+.studio-v2 .s-preview-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 6px;
+}
+.studio-v2 .s-preview-meta span {
+  padding: 2px 8px;
+  border-radius: 4px;
+  border: 1px solid var(--s-line);
+  color: var(--s-muted);
+  font-size: .8rem;
+}

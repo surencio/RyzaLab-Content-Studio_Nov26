@@ -1,3 +1,4 @@
+import { writingFormat } from "./channel-writing";
 import { applyCommand } from "./engine";
 import { currentCopyAcceptance } from "./solo-quality";
 import {orchestrateReviewPreparation} from "./review-preparation";
@@ -179,6 +180,7 @@ export function applyWorkerReceipt(
           for (const item of items)
             next.ideas.unshift({
               ...item,
+              format: writingFormat(j.prompt) ?? item.format,
               ...(j.researchUnavailable ? { sources: [], researchUnavailable: true } : {}),
               ...(j.researchSourceCount !== undefined ? { researchSourceCount: j.researchSourceCount } : {}),
               id: crypto.randomUUID(),

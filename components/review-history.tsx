@@ -2,20 +2,20 @@
 
 import { useState, type ComponentType } from "react";
 import type { Package, StudioState } from "@/lib/studio/types";
-import { matchesStudioChannel, type StudioChannelFilter } from "@/lib/studio/channel-filter";
+import { matchesStudioSection, type StudioSection } from "@/lib/studio/channel-filter";
 import { historyRecords, type HistoryRecord } from "@/lib/studio/review-history";
 import { isLongForm } from "@/lib/studio/channel-writing";
 import { PostPreview } from "./post-preview";
 
 export function ReviewHistory({
-  state, AssetMedia, onPlan, onExport, onOpenLinkedIn, channelFilter = "All channels",
+  state, AssetMedia, onPlan, onExport, onOpenLinkedIn, section,
 }: {
   state: StudioState;
   AssetMedia: ComponentType<{ source: string; kind?: "image" | "video" | "audio" }>;
   onPlan: (pkg: Package) => void;
   onExport: (pkg: Package) => void;
   onOpenLinkedIn?: (pkg: Package) => void;
-  channelFilter?: StudioChannelFilter;
+  section?: StudioSection;
 }) {
   const [selected, setSelected] = useState<HistoryRecord>();
   const [showOlder, setShowOlder] = useState({ approved: false, published: false });
@@ -28,7 +28,7 @@ export function ReviewHistory({
       <h2>Approved &amp; Published</h2>
       {(["approved", "published"] as const).map(status => {
         const records = historyRecords(state, status).filter(record =>
-          record.package ? matchesStudioChannel(channelFilter, record.package.channel) : channelFilter === "All channels");
+          !section || (record.package && matchesStudioSection(section, record.package)));
         return (
           <section key={status} className="s-panel s-review-history-list" aria-label={status === "approved" ? "Approved" : "Published"}>
             <div className="s-section-heading">
