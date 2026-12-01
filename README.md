@@ -94,7 +94,7 @@ Rate-card entries are JSON with provider/model/function, USD input/output cents 
 
 A durable queued job persists frozen inputs, budgets, workflow/rules/references and idempotency identity before dispatch. Claims persist leases/dispatch markers first. Unknown transport outcomes retain reservations and never auto-retry. The user deployed the portable worker on Render; live restart, lease recovery and uncertain-result reconciliation acceptance remain to be completed. Run `npm run worker` only after configuring server/worker environment. It polls maintenance, notifications and generation routes; do not expose its token to browsers.
 
-Hosted idea generation uses the channel’s qualified Claude Research connection to search from the public topic. The Studio worker completes research before the Ideas connection receives the saved citations. Configure Research in AI & Budgets and activate the Research and Ideas bindings in Workflow Settings. The composer can also use completed saved research selected by the creator.
+Hosted idea generation uses the active channel’s Ideas connection and Agent Rules. A heading alone can produce provisional ideas. Creators can supply source material or select completed research to ground the request. Separate Claude Research setup is available in AI & Budgets.
 
 ## Google Docs
 

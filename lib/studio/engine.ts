@@ -2125,6 +2125,7 @@ export function applyCommand(
         reviewCorrection:ctx.reviewCorrection,
         uncertainPredecessorIds:c.uncertainPredecessorIds,
         ideaPurpose:c.ideaPurpose,
+        researchUnavailable: ctx.canonicalGeneration && c.kind === "ideas" && !c.researchJobIds?.length ? true : undefined,
         channel: c.channel,
         contentId: c.contentId,
         prompt: c.prompt,

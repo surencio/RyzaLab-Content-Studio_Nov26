@@ -57,14 +57,14 @@ export function IdeaRunProgress({
         ? "AI is generating your ideas"
         : job?.state === "queued"
           ? "Waiting for AI execution to start"
-          : "Finding relevant public references";
+          : "Preparing your idea request";
   const stages = [
     [
       "1. Research",
       job?.researchSourceCount !== undefined
         ? `${job.researchSourceCount} usable public sources`
         : job?.researchUnavailable
-        ? "No usable public evidence"
+        ? "No linked public research"
         : sourceCount
           ? `${sourceCount} saved research result(s)`
         : job

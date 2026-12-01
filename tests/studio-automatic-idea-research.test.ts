@@ -296,3 +296,18 @@ test("a fresh idea attempt supplements same-topic research and uses distinct cit
   assert.equal(researchCoverage(prepared.prompt), 10);
   assert.equal(JSON.parse(prepared.prompt).webEvidence.flatMap((item: { citations: unknown[] }) => item.citations).length, 10);
 });
+
+test("hosted heading-only generation queues provisional ideas without a Research rate or job", () => {
+  const state = fixture();
+  state.settings.qualifiedRates = state.settings.qualifiedRates?.filter(rate => rate.function === "ideas");
+  const request = { ...input(), automaticResearch: false, research: false, sourceText: "" };
+  const priced = quote(state, ideaJobInput(state, DEMO_ACTOR, request));
+  const next = applyCommand(state, DEMO_ACTOR, request, {
+    canonicalGeneration: true, quotedCost: priced.cost, pricingSnapshot: priced.pricingSnapshot, now,
+  });
+  const job = next.jobs.find(item => item.idempotencyKey === request.idempotencyKey);
+  assert.equal(next.jobs.length, state.jobs.length + 1);
+  assert.equal(job?.kind, "ideas");
+  assert.equal(job?.researchUnavailable, true);
+  assert.deepEqual(job?.researchSnapshots, []);
+});

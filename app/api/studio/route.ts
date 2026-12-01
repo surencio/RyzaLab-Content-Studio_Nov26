@@ -120,10 +120,9 @@ export async function POST(req: NextRequest) {
     const command = commandSchema.parse(
       generation.type === "content.generate" ? generationInput(state, actor, generation) :
         generation.type === "content.generateImage" ? draftImageInput(state, actor, generation) :
-          generation.type === "research.start" ? researchJobInput(state, actor, generation) : generation,
+          generation.type === "research.start" ? researchJobInput(state, actor, generation) :
+          generation.type === "idea.generate" ? { ...generation, automaticResearch: false, research: Boolean(generation.researchJobIds?.length) } : generation,
     );
-    if (command.type === "idea.generate" && command.automaticResearch)
-      throw new StudioError(409, "Refresh Studio to use Claude research for ideas.");
     if (command.type === "idea.generate") {
       requirePermission(state, actor, "idea.edit", {
         channel: command.channel,
@@ -183,7 +182,7 @@ export async function POST(req: NextRequest) {
     let next = applyCommand(state, actor, command, {
       hash,
       retrievalResult,
-      canonicalGeneration: parsed.type === "content.generate" || parsed.type === "content.generateImage" || parsed.type === "research.start",
+      canonicalGeneration: parsed.type === "idea.generate" || parsed.type === "content.generate" || parsed.type === "content.generateImage" || parsed.type === "research.start",
       quotedCost: priced?.cost,
       pricingSnapshot: priced?.pricingSnapshot,
       assetManifest,

@@ -2,7 +2,7 @@
 import {ACTIVE_CHANNELS as CHANNELS} from "@/lib/studio/active-channels";
 import {ResearchPanel} from "./research-panel";
 import {IdeaRunProgress} from "./idea-run-progress";
-import {ideaResearchQuery,relevantIdeaCitation} from "@/lib/studio/idea-research-query";
+import {relevantIdeaCitation} from "@/lib/studio/idea-research-query";
 import {researchEvidence} from "@/lib/studio/research-link";
 import { useEffect, useRef, useState } from "react";
 import {
@@ -67,26 +67,22 @@ export function IdeaComposer({
   const job = state.jobs.find(
     (j) => j.createdBy === actor.email && j.idempotencyKey === submitted,
   );
-  const [researchKey, setResearchKey] = useState<string>();
-  const researchJob = researchKey ? state.jobs.find(j => j.kind === "research" && j.createdBy === actor.email && j.idempotencyKey === researchKey) : undefined;
-  const researching = Boolean(researchJob && ["queued", "running", "awaiting_confirmation"].includes(researchJob.state));
-  const continuedResearch = useRef<string | undefined>(undefined);
   const pending = Boolean(
     job && ["queued", "running", "awaiting_confirmation"].includes(job.state),
   );
   const stopped = Boolean(
     job && ["unknown", "failed", "blocked"].includes(job.state),
   );
-  const working = busy || pending || researching || researchJob?.state === "unknown";
+  const working = busy || pending;
   async function checkStatus(clearRequestError=false){try{await refreshRef.current(clearRequestError);setLastChecked(Date.now());setSyncError("");if(clearRequestError)setError("");}catch{setSyncError("Status could not be refreshed. No new AI request was made.");}}
   useEffect(() => {
-    if (demo || !(pending || researching || (busy && submitted))) return;
+    if (demo || !(pending || (busy && submitted))) return;
     const timer = setInterval(
       () => void checkStatus(),
       4000,
     );
     return () => clearInterval(timer);
-  }, [demo, pending, researching, busy, submitted]);
+  }, [demo, pending, busy, submitted]);
   const cards = submitted
     ? state.ideas.filter((i) =>
         demo
@@ -122,29 +118,10 @@ export function IdeaComposer({
   function editTitle(value: string) {
     setTitle(value);
     setSubmitted(undefined);
-    setResearchKey(undefined);
     retry.current = null;
     setError("");
   }
-  async function confirmResearch() {
-    if (!researchJob) return;
-    setBusy(true);
-    setError("");
-    try {
-      await send({ type: "job.confirm", id: researchJob.id });
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "Could not confirm Claude research.");
-    } finally {
-      setBusy(false);
-    }
-  }
-  useEffect(() => {
-    if (researchJob?.state !== "succeeded" || busy || continuedResearch.current === researchJob.id) return;
-    continuedResearch.current = researchJob.id;
-    void generate(researchJob.id);
-  }, [researchJob?.id, researchJob?.state, busy]);
-
-  async function generate(completedResearchId?: string) {
+  async function generate() {
     if (title.trim().length < 5) {
       setError("Enter a public topic of at least five characters.");
       return;
@@ -160,35 +137,23 @@ export function IdeaComposer({
     });
     if (!retry.current || retry.current.signature !== signature)
       retry.current = { signature, key: crypto.randomUUID() };
-    if (!completedResearchId && researchJob && ["failed", "blocked"].includes(researchJob.state)) {
-      retry.current = { signature, key: crypto.randomUUID() };
-    }
     const key = retry.current.key;
     setBusy(true);
     setError("");
     setSubmitted(key);
     setStartedAt(Date.now());setLastChecked(undefined);setSyncError("");
     try {
-      if (!demo && !local && !selectedResearch.length && !completedResearchId) {
-        const researchKey = `claude-ideas:${key}`;
-        setResearchKey(researchKey);
-        await send({
-          type: "research.start", channel, idempotencyKey: researchKey,
-          query: ideaResearchQuery(title.trim(), audience.trim()),
-        });
-        return;
-      }
       await send({
         type: "idea.generate",
         pipelineBriefId,
         automaticResearch: local && !selectedResearch.length,
-        researchJobIds: completedResearchId ? [completedResearchId] : selectedResearch,
+        researchJobIds:selectedResearch,
         purpose: mode === "manual" ? "manual_assistance" : undefined,
         channel,
         topic: title.trim(),
         audience: audience.trim() || "Selected channel audience",
         quantity: mode === "manual" ? 1 : quantity,
-        research: !demo,
+        research: selectedResearch.length > 0,
         sourceText: brief,
         idempotencyKey: key,
       });
@@ -286,8 +251,8 @@ export function IdeaComposer({
       <div className="s-idea-composer-body" role="region" aria-label="Idea request and results" tabIndex={0}>
       <p>
         {mode === "manual"
-          ? "Enter your own idea. You can save it directly or research and develop it with AI here."
-          : "Enter a topic to generate ideas with cited research."}
+          ? "Enter your own idea. You can save it directly or develop it with AI here."
+          : "Enter a heading and Studio will generate ideas using your configured Ideas connection and Agent Rules."}
       </p>
       <p>
         When automatic drafting is enabled, opening writing also starts its
@@ -295,16 +260,7 @@ export function IdeaComposer({
       </p>
       {local && <p>Studio aims for at least 10 usable sources. When coverage is lower, it marks the ideas as provisional. Put each public source link on its own line in the source field.</p>}
       {!!selectedResearch.length&&<p role="status">Using {selectedResearch.length} saved research result(s). Generating ideas will reuse these sources without another public search.</p>}
-      {researchKey && !job && <section className="s-panel s-panel-padding" aria-label="Claude research progress">
-        <strong>Claude research</strong>
-        <p role="status">{researchJob?.state === "succeeded" ? "Research complete. Preparing ideas." : researchJob?.state?.replaceAll("_", " ") ?? "Preparing research…"}</p>
-        {researchJob?.state === "awaiting_confirmation" && <button className="s-btn" type="button" disabled={busy} onClick={() => void confirmResearch()}>Approve Claude research · ${(researchJob.estimate / 100).toFixed(2)}</button>}
-        {researchJob?.error && <p role="alert">{researchJob.error}</p>}
-        {error && <p role="alert">{error}</p>}
-        {error && researchJob?.state === "succeeded" && <button className="s-btn" type="button" disabled={busy} onClick={() => void generate(researchJob.id)}>Continue with saved research</button>}
-        <button className="s-btn" type="button" onClick={() => void checkStatus()}>Check status</button>
-      </section>}
-      {submitted&&(!researchKey||job)&&<IdeaRunProgress job={job} busy={busy} startedAt={startedAt} sourceCount={evidenceIds.length} readyCount={mode==="manual"?(proposal?1:0):cards.length} targetCount={mode==="manual"?1:quantity} lastChecked={lastChecked} syncError={syncError} requestError={error} refresh={()=>checkStatus(true)} confirm={confirmRequest}/>}
+      {submitted&&<IdeaRunProgress job={job} busy={busy} startedAt={startedAt} sourceCount={evidenceIds.length} readyCount={mode==="manual"?(proposal?1:0):cards.length} targetCount={mode==="manual"?1:quantity} lastChecked={lastChecked} syncError={syncError} requestError={error} refresh={()=>checkStatus(true)} confirm={confirmRequest}/>}
       {relevanceWarning&&<p className="s-alert s-error" role="alert">These saved references do not match the current topic/audience well. They are retained for audit; inspect the ideas before using them. This request will not be regenerated automatically.</p>}
       {mode === "generate" && job?.state === "succeeded" && !cards.length && (
         <div className="s-version">
@@ -325,6 +281,7 @@ export function IdeaComposer({
             <article key={idea.id} className="s-version">
               <h3>{idea.title}</h3>
               <p>{idea.brief}</p>
+              {idea.researchUnavailable && <p>Provisional idea · no linked public research.</p>}
               <SourceReferences sources={idea.sources} />
               <button
                 type="button"
@@ -428,8 +385,8 @@ export function IdeaComposer({
         <p>
           {demo
             ? "Preview produces labelled examples only; no web retrieval or paid model is run."
-            : !local ? "Claude searches from your public heading using the channel’s Research connection. Studio uses the returned citations to generate ideas. Wikipedia is excluded."
-            : "AI research sends the topic/title above to public reference providers. Keep private details out of it. It searches web/news sources, reads accessible article passages and retrieves available scholarly abstracts. Wikipedia is excluded. Your configured AI uses this evidence within existing spending limits. Research is evidence, not automatic fact verification."}
+            : local ? "Local Studio retrieves public references for idea requests. Keep private details out of the heading. Wikipedia is excluded."
+            : "You can supply source material or select saved research. Ideas generated without linked research are provisional."}
         </p>
         {error && !submitted && <p role="alert">{error}</p>}
         {mode === "manual" ? (
@@ -447,7 +404,7 @@ export function IdeaComposer({
               disabled={demo || working || stopped || title.trim().length < 5}
               onClick={() => void generate()}
             >
-              Research and develop this idea
+              Develop this idea with AI
             </button>
             <button
               className="s-btn"
