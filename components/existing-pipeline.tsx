@@ -1,4 +1,5 @@
 "use client";
+import { matchesStudioChannel, type StudioChannelFilter } from "@/lib/studio/channel-filter";
 import { useEffect, useState } from "react";
 import {ACTIVE_CHANNELS} from "@/lib/studio/active-channels";
 import type { Channel, StudioState } from "@/lib/studio/types";
@@ -15,7 +16,7 @@ export function ExistingPipeline({
 }: {
   initialId?: string;
   state: StudioState;
-  channel: Channel | "All channels";
+  channel: StudioChannelFilter;
   onIdeas: (
     b: PipelineBrief,
     mode: "generate" | "manual",
@@ -31,7 +32,7 @@ export function ExistingPipeline({
   useEffect(()=>setTarget(""),[channel]);
   const briefs = (state.pipelineBriefs || []).filter(
     (b) =>
-      
+      (channel !== "AI Video" || matchesStudioChannel(channel, b.channel)) &&
       `${b.title} ${b.angle} ${b.externalId}`
         .toLowerCase()
         .includes(search.toLowerCase()),
@@ -39,7 +40,7 @@ export function ExistingPipeline({
   const brief = briefs.find((b) => b.id === selected) || briefs[0];
   const actual =
     target === ""
-      ? channel === "All channels"
+      ? channel === "All channels" || channel === "AI Video"
         ? brief?.channel || "LinkedIn"
         : channel
       : target;

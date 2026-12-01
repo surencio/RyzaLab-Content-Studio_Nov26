@@ -4394,3 +4394,7 @@
   height: 0.75rem;
   accent-color: var(--s-accent);
 }
+
+.studio-v2 .s-review-history-list + .s-review-history-list {
+  margin-top: 16px;
+}

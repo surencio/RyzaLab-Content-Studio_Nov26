@@ -164,7 +164,8 @@ export function AgentRules({
               setChannel(event.target.value as Channel);
               setSelected(undefined); setPage(0); setQuery(""); setMessage(""); setError("");
             }}>
-            {CHANNELS.map(value => <option key={value}>{value}</option>)}
+            {CHANNELS.filter(value => value !== "Instagram" && value !== "YouTube").map(value => <option key={value}>{value}</option>)}
+            <optgroup label="AI Video"><option>Instagram</option><option>YouTube</option></optgroup>
           </select></label>
           <button type="button" className="s-btn" onClick={() => openEditor({ kind: "package" })}>Channel package</button>
         </div>

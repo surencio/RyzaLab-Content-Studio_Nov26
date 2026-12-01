@@ -1,4 +1,5 @@
 "use client";
+import { groupedStudioChannels, matchesStudioChannel, type StudioChannelFilter } from "@/lib/studio/channel-filter";
 
 import { useState } from "react";
 import { ACTIVE_CHANNELS } from "@/lib/studio/active-channels";
@@ -47,14 +48,15 @@ function DraftLane({ status, rows, open }: {
 }
 
 export function CreateDrafts({
-  contents, packages, schedules, channel, setChannel, layout, setLayout, open, channels = ACTIVE_CHANNELS,
+  contents, packages, schedules, channel, setChannel, layout, setLayout, open, channels = ACTIVE_CHANNELS, groupVideo = true,
 }: {
   contents: Content[];
   packages: StudioState["packages"];
   schedules: StudioState["schedules"];
-  channel: Channel | "All channels";
+  channel: StudioChannelFilter;
   channels?: readonly Channel[];
-  setChannel: (channel: Channel | "All channels") => void;
+  setChannel: (channel: StudioChannelFilter) => void;
+  groupVideo?: boolean;
   layout: CreateLayout;
   setLayout: (layout: CreateLayout) => void;
   open: (draft: Content) => void;
@@ -81,7 +83,7 @@ export function CreateDrafts({
   });
   const formats = [...new Set(contents.map(content => writingFormatLabel(content.format, content.channel)))].sort();
   const matches = rows.filter(({ content, status: rowStatus }) =>
-    (channel === "All channels" || content.channel === channel) &&
+    matchesStudioChannel(channel, content.channel) &&
     (status === "All statuses" || rowStatus === status) &&
     (!format || writingFormatLabel(content.format, content.channel) === format) &&
     content.title.toLowerCase().includes(query.trim().toLowerCase()),
@@ -107,8 +109,8 @@ export function CreateDrafts({
         <label>Search drafts<input type="search" value={query}
           onChange={event => { setQuery(event.target.value); setPage(0); }} /></label>
         <label>Channel<select value={channel}
-          onChange={event => { setChannel(event.target.value as Channel | "All channels"); setPage(0); }}>
-          {["All channels", ...channels].map(option => <option key={option}>{option}</option>)}
+          onChange={event => { setChannel(event.target.value as StudioChannelFilter); setPage(0); }}>
+          {["All channels", ...(groupVideo ? groupedStudioChannels(channels) : channels)].map(option => <option key={option}>{option}</option>)}
         </select></label>
         <label>Status<select value={status} onChange={event => {
           setStatus(event.target.value as typeof status); setPage(0);

@@ -70,7 +70,7 @@ export function ReviewPostPreview({
         </div>
       )}
       {open && <PostPreview title={title} text={text} account={account} channel={channel} format={format}
-        media={media} unsaved={false} AssetMedia={AssetMedia} onClose={() => setOpen(false)} />}
+        media={media} unsaved={false} review status="In review" AssetMedia={AssetMedia} onClose={() => setOpen(false)} />}
     </>
   );
 }

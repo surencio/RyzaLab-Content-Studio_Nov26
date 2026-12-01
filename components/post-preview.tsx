@@ -16,6 +16,9 @@ export function PostPreview({
   unsaved,
   AssetMedia,
   onClose,
+  status = "Draft",
+  review = false,
+  publicationUrl,
 }: {
   text: string;
   title?: string;
@@ -29,10 +32,13 @@ export function PostPreview({
     kind?: "image" | "video" | "audio";
   }>;
   onClose: () => void;
+  status?: string;
+  review?: boolean;
+  publicationUrl?: string;
 }) {
   const heading = useId();
   const dialog = useRef<HTMLDialogElement>(null);
-  const [expanded, setExpanded] = useState(false);
+  const [expanded, setExpanded] = useState(review);
   const [slideIndex, setSlideIndex] = useState(0);
   useEffect(() => {
     dialog.current?.showModal();
@@ -44,8 +50,9 @@ export function PostPreview({
   return (
     <dialog
       ref={dialog}
-      className="s-review-dialog s-post-preview"
+      className={`s-review-dialog s-post-preview${review ? " s-composer-preview" : ""}`}
       aria-labelledby={heading}
+      aria-label={review ? "Saved content preview" : undefined}
       onClose={onClose}
     >
       <div className="s-review-dialog-heading">
@@ -55,11 +62,11 @@ export function PostPreview({
         </button>
       </div>
       <div className="s-review-dialog-body">
-        <p>
+        {!review && <p>
           Approximate feed appearance ·{" "}
           {unsaved ? "Includes unsaved edits" : "Current draft"}. Platform
           display may vary.
-        </p>
+        </p>}
         <article className="s-feed-post">
           <header>
             <div className="s-feed-avatar" aria-hidden="true">
@@ -67,15 +74,15 @@ export function PostPreview({
             </div>
             <div>
               <strong>{account || "Account not selected"}</strong>
-              <div>Draft · {channel}</div>
+              <div>{status} · {channel}</div>
             </div>
           </header>
-          {title && (titleFirst || article) && <h3 className="s-feed-title">{title}</h3>}
+          {title && (titleFirst || article || review) && <h3 className="s-feed-title">{title}</h3>}
           {imageFirst && !slide && media.imageUrl && <div className="s-feed-media"><AssetMedia source={media.imageUrl} /></div>}
           {article?<ArticleBody text={text} media={media} AssetMedia={AssetMedia}/>:<div className={`s-feed-copy ${expanded ? "" : "s-feed-clamped"}`}>
             {text || "Your post text will appear here."}
           </div>}
-          {!article&&text.length > 250 && (
+          {!review&&!article&&text.length > 250 && (
             <button
               className="s-text-button"
               onClick={() => setExpanded(!expanded)}
@@ -166,6 +173,9 @@ export function PostPreview({
             </section>
           )}
         </article>
+        {publicationUrl && <footer className="s-actions">
+          <a className="s-btn" href={publicationUrl} target="_blank" rel="noopener noreferrer">Open published content</a>
+        </footer>}
       </div>
     </dialog>
   );

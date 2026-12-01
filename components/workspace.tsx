@@ -1,4 +1,5 @@
 "use client";
+import { groupedStudioChannels, matchesStudioChannel, isVideoDestination, type StudioChannelFilter } from "@/lib/studio/channel-filter";
 import { CreateDrafts, type CreateLayout } from "./create-drafts";
 import {ArticleImages} from "./article-images";
 import {NewsletterSources} from "./newsletter-sources";
@@ -467,15 +468,16 @@ export default function Workspace() {
     useStudio();
   const state=useMemo(()=>storedState?activeStudioView(storedState):null,[storedState]);
   const [page, setPage] = useState<Page>("Home");
-  const [channel, setChannel] = useState<Channel | "All channels">(
+  const [channelFilter, setChannel] = useState<StudioChannelFilter>(
     "All channels",
   );
+  const channel = channelFilter === "AI Video" ? "All channels" : channelFilter;
   const [search, setSearch] = useState("");
   const [dialog, setDialog] = useState<Dialog | null>(null);
   const [pipelineIdea,setPipelineIdea]=useState<{id:string;channel:Channel}|null>(null);
   const [pipelineFocus,setPipelineFocus]=useState("");
   const [createSection, setCreateSection] = useState<"Drafts" | "Pipeline briefs" | "Newsletter" | "Video">("Drafts");
-  const [videoChannel, setVideoChannel] = useState<Channel | "All channels">("All channels");
+  const [videoChannel, setVideoChannel] = useState<StudioChannelFilter>("All channels");
   const [createLayout, setCreateLayout] = useState<CreateLayout>("Editorial workspace");
   const [newsletterSelection, setNewsletterSelection] = useState<{ key: string; source?: string }>();
   const [calendarImportOpen,setCalendarImportOpen]=useState(false);
@@ -727,7 +729,7 @@ export default function Workspace() {
     setSearch("");
   }
   const matches = (c: { channel: Channel; title: string }) =>
-    (channel === "All channels" || c.channel === channel) &&
+    matchesStudioChannel(channelFilter, c.channel) &&
     (!search || c.title.toLowerCase().includes(search.toLowerCase()));
   const filtered = liveContents.filter(matches);
   const pendingIdeas = state.ideas.filter((i) => i.state === "pending");
@@ -1826,27 +1828,17 @@ export default function Workspace() {
           ].includes(page) && (
             <div className="s-channel-tabs" aria-label="Filter by channel">
               <button
-                className={channel === "All channels" ? "s-selected" : ""}
-                aria-pressed={channel === "All channels"}
+                className={channelFilter === "All channels" ? "s-selected" : ""}
+                aria-pressed={channelFilter === "All channels"}
                 onClick={() => setChannel("All channels")}
               >
                 <Grid2X2 size={15} />
                 All channels
               </button>
-              {CHANNELS.filter(c => !(page === "Home" && layout === "board" && c === "YouTube")).map((c) => [
-                page === "Home" && layout === "board" && c === "Instagram" ? (
-                  <button key="ai-video" type="button" onClick={() => {
-                    move("Create");
-                    setCreateSection("Video");
-                  }}><Video size={15} /> AI Video</button>
-                ) :
-                <button
-                  key={c}
-                  className={channel === c ? "s-selected" : ""}
-                  aria-pressed={channel === c}
-                  onClick={() => setChannel(c)}
-                >
-                  <ChannelIcon channel={c} small />
+              {groupedStudioChannels(CHANNELS).map((c) => [
+                <button key={c} type="button" className={channelFilter === c ? "s-selected" : ""}
+                  aria-pressed={channelFilter === c} onClick={() => setChannel(c)}>
+                  {c === "AI Video" || c === "All channels" ? <Video size={15} /> : <ChannelIcon channel={c} small />}
                   {c}
                 </button>,
                 c === "LinkedIn" && page === "Ideas" &&
@@ -1869,6 +1861,7 @@ export default function Workspace() {
               ideas={state.ideas.filter(matches)}
               openContent={openContent}
               openIdeas={() => move("Ideas")}
+              openVideo={channelFilter === "AI Video" ? () => { move("Create"); setCreateSection("Video"); } : undefined}
             />
           )}
           {page === "Home" && layout === "command" && (
@@ -1920,9 +1913,13 @@ export default function Workspace() {
                     </button>
                   </div>
                   <div className="s-channel-grid">
-                    {CHANNELS.filter(
-                      (c) => channel === "All channels" || c === channel,
-                    ).map((c) => {
+                    {groupedStudioChannels(CHANNELS).filter(c => c === "AI Video"
+                      ? ["Instagram", "YouTube"].some(destination => matchesStudioChannel(channelFilter, destination as Channel))
+                      : c !== "All channels" && matchesStudioChannel(channelFilter, c)).map((c) => {
+                      if (c === "AI Video") return <button key={c} className="s-channel-card" onClick={() => { move("Create"); setCreateSection("Video"); }}>
+                        <Video size={20} /><strong>AI Video</strong><span>Instagram Reels and YouTube Shorts</span>
+                      </button>;
+                      if (c === "All channels") return null;
                       const active = state.workflows.find(
                         (w) => w.channel === c && w.status === "active",
                       );
@@ -2069,7 +2066,7 @@ export default function Workspace() {
                   onClick={() => setShowIdeaPipeline(true)}>Pipeline briefs</button>
               </nav>
               {showIdeaPipeline && (
-              <ExistingPipeline key={`ideas:${pipelineFocus}`} initialId={pipelineFocus} state={state} channel={channel} disabled={readOnly||busy} onIdeas={pipelineIdeas} onWrite={(b,c)=>void pipelineWrite(b,c)} onImport={pipelineImport}/>
+              <ExistingPipeline key={`ideas:${pipelineFocus}`} initialId={pipelineFocus} state={state} channel={channelFilter} disabled={readOnly||busy} onIdeas={pipelineIdeas} onWrite={(b,c)=>void pipelineWrite(b,c)} onImport={pipelineImport}/>
               )}
               <div hidden={showIdeaPipeline}>
               <div className="s-toolbar">
@@ -2199,13 +2196,13 @@ export default function Workspace() {
               ) : (
                 <IdeasBrowser
                   targetChannel={channel==="All channels"?undefined:channel}
-                  jobs={state.jobs.filter(job=>channel==="All channels"||job.channel===channel)}
+                  jobs={state.jobs.filter(job=>matchesStudioChannel(channelFilter, job.channel))}
                   includeEmptyRequests={ideaTab==="All ideas"&&!search}
                   canStage={idea=>allowed("idea.edit",{channel:idea.channel})}
                   onStage={(idea,stage)=>execute({type:"idea.stage",id:idea.id,stage,expectedStage:ideaStage(idea)})}
                   renderRequestStatus={job=><IdeaGenerationStatus state={state} actor={actor} channel={channel} requestId={job.id} live={mode==="live"} refresh={()=>refresh(true)} send={send}/>}
                   renderResearch={idea=><IdeaEvidence state={state} actor={actor} channel={idea.channel} ids={idea.researchJobIds}/>}
-                  ideas={state.ideas.filter((idea) => (channel === "All channels" || idea.channel === channel) && (!search||idea.title.toLowerCase().includes(search.toLowerCase())) && (ideaTab === "All ideas" || idea.state.toLowerCase() === ideaTab.toLowerCase()))}
+                  ideas={state.ideas.filter((idea) => matchesStudioChannel(channelFilter, idea.channel) && (!search||idea.title.toLowerCase().includes(search.toLowerCase())) && (ideaTab === "All ideas" || idea.state.toLowerCase() === ideaTab.toLowerCase()))}
                   allIdeas={state.ideas}
                   contents={state.contents}
                   schedules={state.schedules}
@@ -2247,10 +2244,10 @@ export default function Workspace() {
                   setNotice("Calendar import saved.");
                 }} />}
                 onPlan={readOnly ? undefined : calendarChoice}
-                ready={readyToPlan.length > 0 && (
+                ready={readyToPlan.some(matches) && (
                   <details className="s-panel s-calendar-ready">
-                    <summary>Ready to plan ({readyToPlan.length})</summary>
-                    <BudgetPagedList rows={readyToPlan.map(item => (
+                    <summary>Ready to plan ({readyToPlan.filter(matches).length})</summary>
+                    <BudgetPagedList rows={readyToPlan.filter(matches).map(item => (
                       <div className="s-calendar-ready-item" key={item.id}>
                         <div><strong>{item.title}</strong><p>{item.channel} · {item.account} · Revision {item.revision}</p></div>
                         <button className="s-btn" onClick={() => scheduleForm(item.contentId, item.id, undefined, activeCalendarDay)}>Choose date and time</button>
@@ -2479,7 +2476,7 @@ export default function Workspace() {
                 </nav>
                 <div hidden={createSection !== "Drafts"}>
                   <CreateDrafts contents={liveContents} packages={state.packages} schedules={state.schedules}
-                    channel={channel} setChannel={setChannel} layout={createLayout} setLayout={setCreateLayout} open={openContent} />
+                    channel={channelFilter} setChannel={setChannel} layout={createLayout} setLayout={setCreateLayout} open={openContent} />
                 </div>
                 {createSection === "Video" && (
                   <section className="s-panel s-panel-padding" aria-label="Instagram and YouTube video workspace">
@@ -2489,12 +2486,12 @@ export default function Workspace() {
                       destinations={(["Instagram", "YouTube"] as const).filter(destination => allowed("content.create", {channel: destination, account: "RyzaLab"}))}
                       disabled={readOnly || busy} send={send} open={openContent} />
                     <CreateDrafts contents={liveContents.filter(draft => ["Instagram", "YouTube"].includes(draft.channel) && draft.format === "Video")}
-                      packages={state.packages} schedules={state.schedules} channel={videoChannel} channels={["Instagram", "YouTube"]}
+                      packages={state.packages} schedules={state.schedules} channel={videoChannel} channels={["Instagram", "YouTube"]} groupVideo={false}
                       setChannel={setVideoChannel} layout={createLayout} setLayout={setCreateLayout} open={openContent} />
                   </section>
                 )}
                 {createSection === "Pipeline briefs" && (
-                  <ExistingPipeline key={`create:${pipelineFocus}`} initialId={pipelineFocus} state={state} channel={channel}
+                  <ExistingPipeline key={`create:${pipelineFocus}`} initialId={pipelineFocus} state={state} channel={channelFilter}
                     disabled={readOnly || busy} onIdeas={pipelineIdeas} onWrite={(brief, target) => void pipelineWrite(brief, target)} onImport={pipelineImport} />
                 )}
                 {allowed("content.create", { channel: "Newsletter", account: "RyzaLab" }) && (
@@ -2581,7 +2578,7 @@ export default function Workspace() {
                   thoughtful review here.
                 </Empty>
               )}
-              <ReviewHistory state={state} AssetMedia={AssetMedia} onOpenLinkedIn={setReadyPackage} onPlan={pkg=>scheduleForm(pkg.contentId,pkg.id,pkg)} onExport={pkg=>void exportPostPackage(pkg).catch(e=>setLocalError(String(e)))}/>
+              <ReviewHistory state={state} channelFilter={channelFilter} AssetMedia={AssetMedia} onOpenLinkedIn={setReadyPackage} onPlan={pkg=>scheduleForm(pkg.contentId,pkg.id,pkg)} onExport={pkg=>void exportPostPackage(pkg).catch(e=>setLocalError(String(e)))}/>
 
             </>
           )}
@@ -2770,9 +2767,7 @@ export default function Workspace() {
                   {state.references
                     .filter(
                       (r) =>
-                        (channel === "All channels" ||
-                          r.channel === "Shared" ||
-                          r.channel === channel) &&
+                        (r.channel === "Shared" || matchesStudioChannel(channelFilter, r.channel)) &&
                         (!search ||
                           r.title.toLowerCase().includes(search.toLowerCase())),
                     )
@@ -2864,32 +2859,21 @@ export default function Workspace() {
             <div className="s-workflow-layout">
               <nav className="s-panel s-channel-list" aria-label="Channel workflows">
                 <span className="s-nav-label">CHANNEL WORKFLOWS</span>
-                {CHANNELS.map((c) => (
-                  <button
-                    key={c}
-                    className={c === workflowChannel ? "s-selected" : ""}
-                    aria-pressed={c === workflowChannel}
-                    onClick={() => setWorkflowChannel(c)}
-                  >
-                    <ChannelIcon channel={c} small />
+                {groupedStudioChannels(CHANNELS).map(c => c === "All channels" ? null : (
+                  <button key={c} type="button"
+                    className={(c === "AI Video" ? isVideoDestination(workflowChannel) : c === workflowChannel) ? "s-selected" : ""}
+                    aria-pressed={c === "AI Video" ? isVideoDestination(workflowChannel) : c === workflowChannel}
+                    onClick={() => setWorkflowChannel(c === "AI Video" ? "Instagram" : c)}>
+                    {c === "AI Video" ? <Video size={16} /> : <ChannelIcon channel={c} small />}
                     {c}
-                    <span
-                      aria-hidden="true"
-                      title={
-                        state.workflows.some(
-                          (w) => w.channel === c && w.status === "active",
-                        ) ? "Active workflow" : "No active workflow"
-                      }
-                      className={
-                        state.workflows.some(
-                          (w) => w.channel === c && w.status === "active",
-                        )
-                          ? "s-status-dot"
-                          : "s-status-dot s-inactive"
-                      }
-                    />
                   </button>
                 ))}
+                {isVideoDestination(workflowChannel) && <label className="s-field">Video destination
+                  <select value={workflowChannel} onChange={event => setWorkflowChannel(event.target.value as Channel)}>
+                    <option value="Instagram">Instagram Reels</option>
+                    <option value="YouTube">YouTube Shorts</option>
+                  </select>
+                </label>}
               </nav>
               <div>
                 <section className="s-panel">
@@ -3827,12 +3811,14 @@ function ProductionBoard({
   ideas,
   openContent,
   openIdeas,
+  openVideo,
 }: {
   state: StudioState;
   contents: Content[];
   ideas: StudioState["ideas"];
   openContent: (content: Content) => void;
   openIdeas: () => void;
+  openVideo?: () => void;
 }) {
   const buckets = [
     "Ideas",
@@ -3856,8 +3842,8 @@ function ProductionBoard({
             </div>
             {bucket === "Ideas" ? (
               <>
-                <button className="s-btn s-board-add" onClick={openIdeas}>
-                  <WandSparkles size={16} /> Generate or add ideas
+                <button className="s-btn s-board-add" onClick={openVideo ?? openIdeas}>
+                  <WandSparkles size={16} /> {openVideo ? "Create AI video" : "Generate or add ideas"}
                 </button>
                 {ideas.map((idea) => (
                   <button

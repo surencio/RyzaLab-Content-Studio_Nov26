@@ -79,3 +79,19 @@
 .studio-v2 .s-feed-title {
   padding: 0 20px;
 }
+
+.studio-v2 .s-composer-preview {
+  width: min(900px, calc(100vw - 24px));
+}
+.studio-v2 .s-composer-preview .s-feed-post {
+  max-width: none;
+  margin: 0;
+}
+.studio-v2 .s-composer-preview .s-feed-post header {
+  border-bottom: 1px solid var(--s-line);
+  background: var(--s-panel-raised, var(--s-panel));
+}
+.studio-v2 .s-composer-preview .s-feed-copy {
+  min-height: 140px;
+  padding-top: 12px;
+}
