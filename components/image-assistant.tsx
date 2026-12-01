@@ -55,6 +55,7 @@ export function ImageAssistant({
       r.model === connection?.model &&
       r.function === "image",
   );
+  const missingHostedPrice = hosted && state.settings.qualifiedRates !== undefined && !qualified;
   const maximum =
     qualified?.fixedCents ||
     (connection as typeof connection & { maxRequestCost?: number })
@@ -114,6 +115,9 @@ export function ImageAssistant({
           settings. Never paste an API key into a prompt.
         </p>
       )}
+      {missingHostedPrice && connection && (
+        <p role="alert">No qualified image pricing is registered for {connection.model}. Open AI &amp; Budgets → Verified pricing → Add pricing and select Image.</p>
+      )}
       <label className="s-field">
         {hosted ? "Visual direction (optional)" : "Image brief"}
         <textarea
@@ -155,7 +159,7 @@ export function ImageAssistant({
           Enable images within {money(packageCap)} total package allowance
         </button>
       )}
-      <label>
+      {!missingHostedPrice && <label>
         <input
           type="checkbox"
           checked={consent}
@@ -163,7 +167,7 @@ export function ImageAssistant({
         />{" "}
         Approve one image request up to {money(maximum)} within the existing
         package cap.
-      </label>
+      </label>}
       <div className="s-actions">
         <button
           className="s-btn"
@@ -172,6 +176,7 @@ export function ImageAssistant({
             dirty ||
             busy ||
             !configured ||
+            missingHostedPrice ||
             needsAuthorization ||
             !!pending ||
             !consent ||

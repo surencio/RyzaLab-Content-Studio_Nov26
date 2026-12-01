@@ -54,7 +54,7 @@ export function PricingManager({
         <div>
           <h2>Verified pricing</h2>
           <p>
-            Manage conservative USD prices for writing, ideas, review and bounded web research. Budget
+            Manage conservative USD prices for writing, ideas, review, images and bounded web research. Budget
             limits remain separate. Use Research setup above for automatic capability checks and reservations.
           </p>
         </div>
@@ -122,7 +122,7 @@ export function PricingManager({
               disabled={
                 busy ||
                 disabled ||
-                !["text", "ideas", "review"].includes(rate.function)
+                !["text", "ideas", "review", "image"].includes(rate.function)
               }
               onClick={() => edit(rate)}
             >
@@ -233,8 +233,7 @@ export function PricingManager({
         >
           <p>
             Verify current provider pricing and adapter limits yourself. This
-            records your qualification; it does not run a paid test or verify a
-            price automatically.
+            records your qualification. For images, enter a fixed reservation covering one 1024 × 1024 medium-quality image and its text input.
           </p>
           <fieldset
             disabled={busy}
@@ -276,7 +275,7 @@ export function PricingManager({
                 disabled={!!editing}
                 defaultValue={editing?.function || "text"}
               >
-                {["text", "ideas", "review"].map((value) => (
+                {["text", "ideas", "review", "image"].map((value) => (
                   <option key={value}>{value}</option>
                 ))}
               </select>
@@ -331,7 +330,7 @@ export function PricingManager({
             </label>
 
             <label style={fieldStyle}>
-              Fixed conservative reservation (USD, optional)
+              Fixed conservative reservation (USD, required for images)
               <input
                 name="fixed"
                 type="number"
