@@ -6,7 +6,6 @@ import {assertActiveRequest} from "@/lib/studio/active-channels";
 import {studioRequestDiagnostics} from "@/lib/studio/request-diagnostics";
 import {readAgentPackage} from "@/lib/studio/agent-package";
 import {extractAgentFile,hydrateAgentFiles} from "@/lib/studio/agent-file-extract";
-import {automaticIdeaResearch} from "@/lib/studio/automatic-idea-research";
 import { orchestrateInitialWriting } from "@/lib/studio/writing-orchestration";
 import { orchestrateReviewPreparation } from "@/lib/studio/review-preparation";
 import { NextRequest, NextResponse } from "next/server";
@@ -72,7 +71,7 @@ export async function POST(req: NextRequest) {
         "Command is too large; upload assets separately.",
       );
     diagnostics.stage("load_state");
-    let original = await loadState(db, actor);
+    const original = await loadState(db, actor);
     diagnostics.stage("prepare_command");
     let state=original;
     let parsed = commandSchema.parse(await req.json());
@@ -118,17 +117,13 @@ export async function POST(req: NextRequest) {
     } else if (parsed.type === "content.generate" && parsed.newsletterExportTemplateId) {
       throw new StudioError(400, "Newsletter formatting requires a writing request.");
     }
-    let command = commandSchema.parse(
+    const command = commandSchema.parse(
       generation.type === "content.generate" ? generationInput(state, actor, generation) :
         generation.type === "content.generateImage" ? draftImageInput(state, actor, generation) :
           generation.type === "research.start" ? researchJobInput(state, actor, generation) : generation,
     );
-    if(command.type==="idea.generate"&&command.automaticResearch) {
-      diagnostics.stage("research_and_prepare_ideas");
-      const prepared=await automaticIdeaResearch(state,actor,command,undefined,undefined,async saved=>{if(Buffer.byteLength(JSON.stringify(saved))>24000000)throw new StudioError(413,"Workspace history reached its current storage limit. No paid idea request was started.");await persist(db,original,saved);original=saved;});
-      if(prepared.existing)return NextResponse.json({state:filteredState(state,actor),actor,mode:"live"});
-      state=prepared.state;command=prepared.command;
-    }
+    if (command.type === "idea.generate" && command.automaticResearch)
+      throw new StudioError(409, "Refresh Studio to use Claude research for ideas.");
     if (command.type === "idea.generate") {
       requirePermission(state, actor, "idea.edit", {
         channel: command.channel,
