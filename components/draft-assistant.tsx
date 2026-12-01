@@ -100,11 +100,13 @@ export function DraftAssistant({
     setStatusError("");
     try {
       if (active.state === "unknown" && recoverJob) {
-        const result = (await recoverJob(active.id)) as { recovered?: boolean };
-        if (result?.recovered === false)
+        const result = (await recoverJob(active.id)) as { recovered?: boolean; status?: string };
+        if (result?.status === "unknown" || result?.recovered === false)
           setStatusError(
-            "No saved response is available for this older attempt. You can authorize a new writing attempt below; the original reservation remains retained.",
+            "Recovery checked. No completed draft was recovered. The original reservation remains retained.",
           );
+      } else if (active.state === "unknown") {
+        setStatusError("No recoverable provider response is linked to this request. The original reservation remains retained.");
       }
       await refresh();
     } catch (e) {

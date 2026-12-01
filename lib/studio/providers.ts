@@ -6,6 +6,7 @@ import { researchConfigSchema, extractResearchResult, PUBLIC_RESEARCH_SYSTEM } f
 import { validResearchReservation } from "./research-budget";
 import { frozenSystem } from "./pricing";
 import { StudioError } from "./permissions";
+import { isLongForm, writingFormat } from "./channel-writing";
 export class ProviderFailure extends Error {
   constructor(
     public ambiguous: boolean,
@@ -15,6 +16,8 @@ export class ProviderFailure extends Error {
   }
 }
 const TIMEOUT = 90000;
+// Leave time for receipt persistence within the worker’s 180-second runtime.
+const LONG_FORM_TIMEOUT = 145000;
 export async function validateConnection(connection: Connection, key: string) {
   if(connection.function === "research") {
     if(connection.provider!=="anthropic")throw new StudioError(400,"Research requires the Claude search adapter.");
@@ -198,13 +201,14 @@ export async function runProvider(
       generationConfig: { maxOutputTokens: maxTokens },
     };
   }
+  const timeout = job.kind === "text" && isLongForm(job.channel, writingFormat(job.prompt)) ? LONG_FORM_TIMEOUT : TIMEOUT;
   let response: Response;
   try {
     response = await fetch(url, {
       method: "POST",
       headers,
       body: JSON.stringify(body),
-      signal: AbortSignal.timeout(TIMEOUT),
+      signal: AbortSignal.timeout(timeout),
       redirect: "error",
     });
   } catch {
