@@ -286,6 +286,10 @@ export const commandSchema = z.discriminatedUnion("type", [
     grants: z.array(grant).max(100),
   }),
   command("member.revoke", { email }),
+  command("settings.requestBudget", {
+    requestCap: money,
+    expectedRequestCap: money,
+  }),
   command("settings.monthlyBudget", {
     monthlyCap: money,
     expectedMonthlyCap: money,

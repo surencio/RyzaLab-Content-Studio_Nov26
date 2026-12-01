@@ -311,3 +311,23 @@ test("hosted heading-only generation queues provisional ideas without a Research
   assert.equal(job?.researchUnavailable, true);
   assert.deepEqual(job?.researchSnapshots, []);
 });
+
+test("an admin can unblock the saved idea request by changing only the per-request limit", () => {
+  const state = fixture();
+  state.settings.requestCap = 1;
+  state.settings.confirmationThreshold = 0;
+  const request = { ...input(), automaticResearch: false, research: false, sourceText: "" };
+  const priced = quote(state, ideaJobInput(state, DEMO_ACTOR, request));
+  const waiting = applyCommand(state, DEMO_ACTOR, request, {
+    quotedCost: priced.cost, pricingSnapshot: priced.pricingSnapshot, now,
+  });
+  const job = waiting.jobs.find(item => item.idempotencyKey === request.idempotencyKey)!;
+  assert.equal(job.state, "awaiting_confirmation");
+  assert.throws(() => applyCommand(waiting, DEMO_ACTOR, { type: "job.confirm", id: job.id }, { now }), /per-request spending limit/);
+  const updated = applyCommand(waiting, DEMO_ACTOR, {
+    type: "settings.requestBudget", requestCap: priced.cost, expectedRequestCap: 1,
+  }, { now });
+  assert.equal(updated.settings.monthlyCap, state.settings.monthlyCap);
+  const confirmed = applyCommand(updated, DEMO_ACTOR, { type: "job.confirm", id: job.id }, { now });
+  assert.equal(confirmed.jobs.find(item => item.id === job.id)?.state, "queued");
+});

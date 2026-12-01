@@ -1702,6 +1702,13 @@ export function applyCommand(
         m.revoked = true;
         break;
       }
+    case "settings.requestBudget": {
+      need("settings.manage");
+      if (c.expectedRequestCap !== s.settings.requestCap)
+        throw new StudioError(409, "Per-request limit changed. Refresh before saving.");
+      s.settings.requestCap = c.requestCap;
+      break;
+    }
     case "settings.monthlyBudget": {
       need("settings.manage");
       if (c.expectedMonthlyCap !== s.settings.monthlyCap)

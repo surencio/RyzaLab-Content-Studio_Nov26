@@ -3234,6 +3234,7 @@ export default function Workspace() {
           {page === "AI & budgets" && (() => {
             const canManageBudget = allowed("settings.manage");
             const monthlyCap = state.settings.monthlyCap;
+            const requestCap = state.settings.requestCap;
             const period = budgetMonth(new Date().toISOString(), state.settings.timezone);
             let spent = 0;
             let reserved = 0;
@@ -3258,6 +3259,18 @@ export default function Workspace() {
                     <section className="s-panel">
                       <div className="s-section-heading">
                         <div><h2>Spending</h2><p>Available this month · {money(Math.max(0, monthlyCap - spent - reserved))}</p></div>
+                        <div className="s-actions">
+                        <button type="button" className="s-btn" disabled={busy || readOnly}
+                          onClick={() => openForm(
+                            "Edit per-request limit",
+                            [{ ...field("requestCap", "Maximum per AI request ($)", (requestCap / 100).toFixed(2), "number"),
+                              min: 0, max: 1000000, step: 0.01, required: true }],
+                            data => ({ type: "settings.requestBudget", requestCap: cents(data, "requestCap"), expectedRequestCap: requestCap }),
+                            undefined,
+                            "Save per-request limit",
+                          )}>
+                          Edit per-request limit · {money(requestCap)}
+                        </button>
                         <button type="button" className="s-btn s-primary" disabled={busy || readOnly}
                           onClick={() => openForm(
                             "Edit monthly limit",
@@ -3269,6 +3282,7 @@ export default function Workspace() {
                           )}>
                           Edit monthly limit
                         </button>
+                        </div>
                       </div>
                     </section>
                   ) }] : []),
