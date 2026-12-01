@@ -124,9 +124,9 @@ export function NewsletterTemplateExport({
   const [libraryLoaded, setLibraryLoaded] = useState(false);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
+  const structureIssue = library.selected && text.trim() ? newsletterStructureIssue(library.outline, text) : undefined;
   const approval = !local && structureIssue && library.formatJob?.state === "awaiting_confirmation"
     ? library.formatJob : undefined;
-  const structureIssue = library.selected && text.trim() ? newsletterStructureIssue(library.outline, text) : undefined;
   const libraryQuery = `?contentId=${encodeURIComponent(contentId)}`;
 
   useEffect(() => {
