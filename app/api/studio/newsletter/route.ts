@@ -4,8 +4,9 @@ import { z } from "zod";
 import { authenticate, loadState, persist } from "@/lib/studio/store";
 import { requirePermission, StudioError } from "@/lib/studio/permissions";
 import { failure } from "@/lib/studio/http";
+import { copyIdentity } from "@/lib/studio/solo-quality";
 import { studioAssetUrl } from "@/lib/studio/assets";
-import { newsletterStructureIssue } from "@/lib/studio/newsletter-outline";
+import { newsletterStructureIssue, repairNewsletterTables } from "@/lib/studio/newsletter-outline";
 import { validateNewsletterTemplate, newsletterTemplateOutline, renderNewsletterTemplate } from "@/lib/studio/newsletter-template";
 import {
   formattedNewsletterJob, hostedNewsletterLimit, hostedNewsletterOutline, newsletterDocxType,
@@ -29,23 +30,38 @@ async function savedImage(db: StudioDatabase, draft: ReturnType<typeof newslette
   return { bytes: new Uint8Array(await data.arrayBuffer()), alt: draft.media.imageAlt, caption: draft.media.imageCaption };
 }
 
+function exportBody(job: ReturnType<typeof formattedNewsletterJob>, outline: Awaited<ReturnType<typeof newsletterTemplateOutline>>, identity: string) {
+  if (job?.state !== "succeeded" || !job.candidate?.body) return;
+  if (job.outputStatus === "ready") return job.candidate.body;
+  if (job.outputStatus !== "conflict" || job.targetIdentity !== identity || !job.error?.startsWith("Add the template table under")) return;
+  const repaired = repairNewsletterTables(outline, job.candidate.body);
+  if (!newsletterStructureIssue(outline, repaired)) return repaired;
+}
+
+function jobStatus(job: NonNullable<ReturnType<typeof formattedNewsletterJob>>, outline: Awaited<ReturnType<typeof newsletterTemplateOutline>>, identity: string) {
+  const ready = Boolean(exportBody(job, outline, identity));
+  return { id: job.id, state: job.state, outputStatus: ready ? "ready" : job.outputStatus, error: ready ? undefined : job.error, estimate: job.estimate };
+}
+
 export async function GET(req: NextRequest) {
   try {
     const { db, actor } = await authenticate(req);
     const state = await loadState(db, actor);
     const draft = newsletterDraft(state, actor, contentId.parse(req.nextUrl.searchParams.get("contentId")));
+    const outline = draft.newsletterTemplateId ? await hostedNewsletterOutline(db, draft.newsletterTemplateId) : [];
+    const identity = copyIdentity(draft, state);
     const jobId = req.nextUrl.searchParams.get("jobId");
     if (jobId) {
       const job = draft.newsletterTemplateId && formattedNewsletterJob(state, draft.id, draft.revision, draft.newsletterTemplateId, contentId.parse(jobId));
       if (!job) throw new StudioError(404, "Saved formatting request unavailable for this template and revision.");
-      return NextResponse.json({ id: job.id, state: job.state, outputStatus: job.outputStatus, error: job.error, estimate: job.estimate }, { headers });
+      return NextResponse.json(jobStatus(job, outline, identity), { headers });
     }
     const { data, error } = await db.from("studio_newsletter_templates").select("id,name").order("name");
     if (error) throw new StudioError(503, "The newsletter template library is unavailable. Check the Supabase migration.");
     const selected = draft.newsletterTemplateId ?? null;
     const job = selected ? formattedNewsletterJob(state, draft.id, draft.revision, selected) : undefined;
     return NextResponse.json({
-      templates: data, selected, formatJob: job && { id: job.id, state: job.state, outputStatus: job.outputStatus, error: job.error, estimate: job.estimate }, outline: selected ? await hostedNewsletterOutline(db, selected) : [],
+      templates: data, selected, formatJob: job && jobStatus(job, outline, identity), outline,
     }, { headers });
   } catch (error) { return failure(error); }
 }
@@ -103,12 +119,12 @@ export async function POST(req: NextRequest) {
       throw new StudioError(409, "The draft or selected template changed. Refresh before exporting.");
     const bytes = await readHostedTemplate(db, input.templateId);
     const outline = await newsletterTemplateOutline(bytes);
-    let text = draft.text;
+    let text = repairNewsletterTables(outline, draft.text);
     if (newsletterStructureIssue(outline, text)) {
       const job = formattedNewsletterJob(state, draft.id, draft.revision, input.templateId);
-      if (job?.state !== "succeeded" || job.outputStatus !== "ready" || !job.candidate?.body)
-        throw new StudioError(409, "Format the saved newsletter with this template before downloading.");
-      text = job.candidate.body;
+      const formatted = exportBody(job, outline, copyIdentity(draft, state));
+      if (!formatted) throw new StudioError(409, "Format the saved newsletter with this template before downloading.");
+      text = formatted;
     }
     if (!text.trim()) throw new StudioError(409, "Save newsletter copy before exporting.");
     const result = await renderNewsletterTemplate(bytes, draft.title, text, new Date(), await savedImage(db, draft));

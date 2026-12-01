@@ -4,7 +4,7 @@ import {correctionIsCurrent} from "./review-correction";
 import {blogArticleLengthIssue, isLongForm, newsletterTemplateFromPrompt, writingWordCount, writingWordTarget} from "./channel-writing";
 import {incompleteDraftBody,applyRecoveredWorkingText} from "./incomplete-draft";
 import { citesRyzaLab, retainNewsletterLinks } from "./newsletter-source";
-import { newsletterStructureIssue } from "./newsletter-outline";
+import { newsletterStructureIssue, repairNewsletterTables } from "./newsletter-outline";
 import type { Content, Job, StudioState } from "./types";
 import {
   draftResultSchema,
@@ -149,6 +149,7 @@ export function settleWrittenOutput(
     if(job.candidate.imageCaptions?.some(image=>!(image.imageId==="hero"&&c.media.imageUrl)&&!c.media.sectionImages?.some(existing=>existing.id===image.imageId))){job.outputStatus="invalid";job.error="The candidate referenced an image that was not supplied. Original copy and assets were preserved.";return;}
     const template = c.channel === "Newsletter" ? newsletterTemplateFromPrompt(job.prompt) : undefined;
     if (template?.exportOnly) {
+      job.candidate.body = repairNewsletterTables(template.sections, job.candidate.body);
       const issue = newsletterStructureIssue(template.sections, job.candidate.body);
       if (issue || c.revision !== job.targetRevision || copyIdentity(c, state) !== job.targetIdentity) {
         job.outputStatus = "conflict";

@@ -79,3 +79,19 @@ test("template export adaptation validates structure and keeps the newsletter re
   assert.match(job.error || "", /The checklist/);
   assert.deepEqual(draft, original);
 });
+
+test("table recovery preserves supplied cells and repairs explicitly labeled prose", async () => {
+  const { newsletterStructureIssue, repairNewsletterTables } = await import("../lib/studio/newsletter-outline");
+  const outline = [{ heading: "What sensors can and can't do", columns: ["They can", "They can't"] }];
+  const heading = "## What sensors can and can’t do";
+  for (const body of [
+    "| They can | They can't |\n| Detect motion | Verify identity |",
+    "**They can:** Detect motion\n**They can’t:** Verify identity",
+  ]) {
+    const repaired = repairNewsletterTables(outline, heading + "\n" + body);
+    assert.equal(newsletterStructureIssue(outline, repaired), undefined);
+    assert.match(repaired, /\| Detect motion \| Verify identity \|/);
+  }
+  const ambiguous = heading + "\nSensors offer several options.";
+  assert.equal(repairNewsletterTables(outline, ambiguous), ambiguous);
+});

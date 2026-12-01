@@ -60,3 +60,55 @@ export function newsletterStructureIssue(outline: NewsletterSection[], text: str
   }
   return undefined;
 }
+
+/** Repair a missing Markdown separator where the template headers and data are already present. */
+export function repairNewsletterTables(outline: NewsletterSection[], text: string) {
+  const lines = text.replace(/\r\n?/g, "\n").split("\n");
+  const columnsByHeading = new Map(outline.map(section => [newsletterHeading(section.heading), section.columns]));
+  const cells = (line: string) => line.trim().replace(/^\||\|$/g, "").split("|").map(cell => cell.trim());
+  const isDivider = (row: string[]) => row.every(cell => /^:?-{3,}:?$/.test(cell));
+  let columns: string[] | undefined;
+  for (let index = 0; index < lines.length; index++) {
+    const heading = /^#{1,6}\s+(.+?)\s*#*\s*$/.exec(lines[index].trim());
+    if (heading) {
+      columns = columnsByHeading.get(newsletterHeading(heading[1]));
+      continue;
+    }
+    if (!columns || !lines[index].includes("|") || !lines[index + 1]?.includes("|")) continue;
+    const header = cells(lines[index]), row = cells(lines[index + 1]);
+    if (header.length === columns.length && row.length === columns.length &&
+      header.every((cell, position) => newsletterHeading(cell) === newsletterHeading(columns![position])) &&
+      !isDivider(row) && row.some(Boolean)) {
+      lines.splice(++index, 0, "| " + columns.map(() => "---").join(" | ") + " |");
+    }
+  }
+  // An adapter may express the cells as explicitly labeled prose instead of a pipe table.
+  for (let index = lines.length - 1; index >= 0; index--) {
+    const heading = /^#{1,6}\s+(.+?)\s*#*\s*$/.exec(lines[index].trim());
+    const columns = heading && columnsByHeading.get(newsletterHeading(heading[1]));
+    if (!columns) continue;
+    let end = index + 1;
+    while (end < lines.length && !/^\s*#{1,6}\s/.test(lines[end])) end++;
+    const section = lines.slice(index + 1, end);
+    if (newsletterBlocks(section.join("\n")).some(block => block.kind === "table")) continue;
+    const entries: string[][] = columns.map(() => []);
+    const used = new Set<number>();
+    section.forEach((line, position) => {
+      const match = /^(?:[-*+]\s+)?\*{0,2}([^:|]+):\*{0,2}\s*(\S[^|]*)$/.exec(line.trim());
+      if (!match) return;
+      const column = columns.findIndex(name => newsletterHeading(name) === newsletterHeading(match[1].replace(/\*+$/, "")));
+      if (column < 0) return;
+      entries[column].push(match[2]);
+      used.add(position);
+    });
+    if (entries.some(entry => !entry.length)) continue;
+    const row = (cells: string[]) => "| " + cells.join(" | ") + " |";
+    const table = [row(columns), row(columns.map(() => "---")),
+      ...Array.from({ length: Math.max(...entries.map(entry => entry.length)) },
+        (_, position) => row(entries.map(entry => entry[position] || "")))];
+    const first = Math.min(...used);
+    lines.splice(index + 1, section.length,
+      ...section.flatMap((line, position) => position === first ? ["", ...table, ""] : used.has(position) ? [] : [line]));
+  }
+  return lines.join("\n");
+}

@@ -5,7 +5,7 @@ import { supabase } from "@/lib/supabase";
 import { DraftGenerationProgress } from "./draft-generation-progress";
 import { useEffect, useState, type ReactNode } from "react";
 
-import { newsletterStructureIssue, type NewsletterSection } from "@/lib/studio/newsletter-outline";
+import { newsletterStructureIssue, repairNewsletterTables, type NewsletterSection } from "@/lib/studio/newsletter-outline";
 
 type Template = { id: string; name: string };
 type FormatJob = Pick<Job, "id" | "state" | "outputStatus" | "error" | "estimate">;
@@ -125,7 +125,7 @@ export function NewsletterTemplateExport({
   const [libraryLoaded, setLibraryLoaded] = useState(false);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
-  const structureIssue = library.selected && text.trim() ? newsletterStructureIssue(library.outline, text) : undefined;
+  const structureIssue = library.selected && text.trim() ? newsletterStructureIssue(library.outline, local ? text : repairNewsletterTables(library.outline, text)) : undefined;
   const approval = !local && structureIssue && library.formatJob?.state === "awaiting_confirmation"
     ? library.formatJob : undefined;
   const libraryQuery = `?contentId=${encodeURIComponent(contentId)}`;
