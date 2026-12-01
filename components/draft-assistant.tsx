@@ -146,12 +146,21 @@ export function DraftAssistant({
     state.settings.reviewPolicy?.mode === "two_step"
       ? state.settings.reviewPolicy
       : undefined;
+  const canWrite = can(state, actor, "job.create", {
+    channel: content.channel,
+    contentId: content.id,
+    account: content.account,
+    assignedTo: content.assignedTo,
+    function: "text",
+  });
   const preparation = preparationFor(
     state,
     content,
     actor.email,
     new Date().toISOString(),
   );
+
+  const needsPreparation = Boolean(policy && !preparation);
 
   useEffect(() => {
     if (!active || !["queued", "running"].includes(active.state)) return;
@@ -310,7 +319,7 @@ export function DraftAssistant({
         </p>
       ) : (
         <p>
-          Open AI &amp; budgets to configure writing and the post allowance.
+          This request uses the active workflow’s writing connection and workspace budget.
         </p>
       )}
       {policy && (
@@ -458,8 +467,8 @@ export function DraftAssistant({
             readOnly ||
             busy ||
             dirty ||
-            !policy ||
-            !preparation ||
+            !canWrite ||
+            needsPreparation ||
             Boolean(active)
           }
           onClick={() => void generate()}
@@ -486,14 +495,8 @@ export function DraftAssistant({
                 busy ||
                 dirty ||
                 recovering ||
-                !preparation ||
-                !can(state, actor, "job.create", {
-                  channel: content.channel,
-                  contentId: content.id,
-                  account: content.account,
-                  assignedTo: content.assignedTo,
-                  function: "text",
-                })
+                needsPreparation ||
+                !canWrite
               }
               onClick={() => void generate(true)}
             >

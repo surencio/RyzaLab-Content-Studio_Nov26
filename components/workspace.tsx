@@ -4557,7 +4557,7 @@ function Editor({
                   )}
                 </details>
               )}
-              {state.settings.reviewPolicy?.mode === "two_step" && <DraftAssistant content={c} state={state} actor={actor} dirty={dirty || externalChange} readOnly={editorReadOnly} busy={busy} run={run} refresh={refresh} recoverJob={progressJob} demo={mode === "demo"} />}
+              {(mode === "live" || state.settings.reviewPolicy?.mode === "two_step") && <DraftAssistant content={c} state={state} actor={actor} dirty={dirty || externalChange} readOnly={editorReadOnly} busy={busy} run={run} refresh={refresh} recoverJob={progressJob} demo={mode === "demo"} />}
               {usedResearchFallback && (
                 <p role="status">Working draft · fresh public research was unavailable. Check factual claims before approval.</p>
               )}
