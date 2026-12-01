@@ -10,6 +10,7 @@ import { inspectClaudeResearchModel } from "@/lib/studio/model-discovery";
 import {
   researchSetupPlan,
   saveResearchSetup,
+  workspaceResearchPrice,
 } from "@/lib/studio/research-setup";
 import { failure } from "@/lib/studio/http";
 const schema = z
@@ -61,12 +62,14 @@ export async function POST(req: NextRequest) {
       connection.model,
       decrypt(data.ciphertext),
     );
+    const price = workspaceResearchPrice(state, connection);
     const plan = researchSetupPlan(
       state,
       connection,
       capability,
       input.outputTokens,
       input.packageCap,
+      price,
     );
     if (input.action === "check")
       return NextResponse.json(
@@ -80,6 +83,7 @@ export async function POST(req: NextRequest) {
       capability,
       new Date().toISOString(),
       crypto.randomUUID(),
+      price,
     );
     await persist(db, state, next);
     return NextResponse.json(

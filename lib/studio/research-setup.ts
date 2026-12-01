@@ -1,8 +1,30 @@
 import type { Actor, Connection, StudioState } from "./types";
 import { StudioError, requirePermission } from "./permissions";
-import { RESEARCH_PRICE, researchReservation } from "./research-budget";
+import { RESEARCH_PRICE, researchReservation, type ResearchPrice } from "./research-budget";
 import { updateRates } from "./rate-management";
 import { effectiveRates } from "./pricing";
+
+export function workspaceResearchPrice(state: StudioState, connection: Connection): ResearchPrice {
+  const rates = effectiveRates(state).filter(rate =>
+    rate.provider === "anthropic" && rate.model === connection.model &&
+    (rate.function === "ideas" || rate.function === "text" || rate.function === "review"));
+  if (!rates.length)
+    throw new StudioError(409, "Add verified token pricing for the exact Claude model in AI & Budgets before configuring Research.");
+  const input = rates.reduce((best, rate) => rate.inputCentsPerMillion > best.inputCentsPerMillion ? rate : best);
+  const output = rates.reduce((best, rate) => rate.outputCentsPerMillion > best.outputCentsPerMillion ? rate : best);
+  if (input.inputCentsPerMillion <= 0 || output.outputCentsPerMillion <= 0)
+    throw new StudioError(409, "Research requires positive verified input and output rates.");
+  return {
+    model: connection.model,
+    id: "studio-verified-token-rates",
+    inputCentsPerMillion: input.inputCentsPerMillion,
+    outputCentsPerMillion: output.outputCentsPerMillion,
+    verifiedAt: [input.verifiedAt, output.verifiedAt].sort()[0],
+    tokenSource: input.source,
+    searchCents: RESEARCH_PRICE.searchCents,
+    searchSource: RESEARCH_PRICE.searchSource,
+  };
+}
 
 export function researchSetupPlan(
   state: StudioState,
@@ -15,16 +37,17 @@ export function researchSetupPlan(
   },
   outputTokens: number,
   packageCap: number,
+  price: ResearchPrice = RESEARCH_PRICE,
 ) {
   if (
     connection.provider !== "anthropic" ||
     connection.function !== "research" ||
     connection.model !== capability.model ||
-    connection.model !== RESEARCH_PRICE.model
+    connection.model !== price.model
   )
     throw new StudioError(
       409,
-      "Automatic pricing is available for Claude Sonnet 5.5 using your provided pricing documentation. Other models need their own documented rates.",
+      "Select a Claude Research connection with matching model capability and verified token pricing.",
     );
   if (!Number.isInteger(packageCap) || packageCap < 50 || packageCap > 200)
     throw new StudioError(400, "Choose a per-post cap from $0.50 to $2.00.");
@@ -41,6 +64,7 @@ export function researchSetupPlan(
   const reservation = researchReservation(
     capability.maxInputTokens,
     outputTokens,
+    price,
   );
   return {
     ...reservation,
@@ -51,7 +75,7 @@ export function researchSetupPlan(
     fitsMonthly: reservation.cents <= state.settings.monthlyCap,
     monthlyCap: state.settings.monthlyCap,
     requestCap: state.settings.requestCap,
-    price: RESEARCH_PRICE,
+    price,
     explanation:
       "Server search has no retrieved-input limit. This guarded envelope reserves the full context on every possible model continuation allowed by the total output-token budget, plus one search. It is a worst-case planning bound, not an expected bill. Studio never resumes pause_turn automatically.",
   };
@@ -76,6 +100,7 @@ export function saveResearchSetup(
   },
   now: string,
   version: string,
+  price: ResearchPrice = RESEARCH_PRICE,
 ) {
   if (state.version !== input.expectedVersion)
     throw new StudioError(
@@ -100,6 +125,7 @@ export function saveResearchSetup(
     capability,
     input.outputTokens,
     input.packageCap,
+    price,
   );
   if (!plan.fitsPackage || !plan.fitsRequest || !plan.fitsMonthly)
     throw new StudioError(
@@ -130,25 +156,25 @@ export function saveResearchSetup(
     {
       action: "save",
       expectedVersion: input.expectedPricingVersion,
-      evidence: `User-provided documentation dated ${RESEARCH_PRICE.verifiedAt}: ${RESEARCH_PRICE.tokenSource}; ${RESEARCH_PRICE.searchSource}. Models API capability checked ${now}. Automatically calculated output-envelope-v1 reservation; no paid test inferred.`,
+      evidence: `User-provided documentation dated ${price.verifiedAt}: ${price.tokenSource}; ${price.searchSource}. Models API capability checked ${now}. Automatically calculated output-envelope-v1 reservation; no paid test inferred.`,
       card: {
         provider: "anthropic",
         model: connection.model,
         function: "research",
         currency: "USD",
-        inputCentsPerMillion: RESEARCH_PRICE.inputCentsPerMillion,
-        outputCentsPerMillion: RESEARCH_PRICE.outputCentsPerMillion,
+        inputCentsPerMillion: price.inputCentsPerMillion,
+        outputCentsPerMillion: price.outputCentsPerMillion,
         maxInputBytes: Math.min(16384, capability.maxInputTokens),
         maxOutputTokens: input.outputTokens,
         fixedCents: plan.cents,
         webSearchTool: "web_search_20250305",
         maxSearchUses: 1,
-        source: RESEARCH_PRICE.searchSource,
-        verifiedAt: RESEARCH_PRICE.verifiedAt,
+        source: price.searchSource,
+        verifiedAt: price.verifiedAt,
         qualified: true,
         researchBudget: {
           version: "output-envelope-v1",
-          pricePreset: RESEARCH_PRICE.id,
+          pricePreset: price.id,
           contextTokens: capability.maxInputTokens,
           modelMaxOutputTokens: capability.maxOutputTokens,
         },

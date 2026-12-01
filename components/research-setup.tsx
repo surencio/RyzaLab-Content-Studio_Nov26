@@ -201,8 +201,8 @@ export function ResearchSetup({
           </p>
           <p>{plan.explanation}</p>
           <p>
-            Documented prices as of {plan.price.verifiedAt}: $2 / million input
-            tokens, $10 / million output tokens, $0.01 / search.{" "}
+            Documented prices as of {plan.price.verifiedAt}: ${(plan.price.inputCentsPerMillion / 100).toFixed(2)} / million input
+            tokens, ${(plan.price.outputCentsPerMillion / 100).toFixed(2)} / million output tokens, ${(plan.price.searchCents / 100).toFixed(2)} / search.{" "}
             <a
               href={plan.price.tokenSource}
               target="_blank"

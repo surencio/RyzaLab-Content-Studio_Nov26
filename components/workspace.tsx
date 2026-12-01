@@ -28,6 +28,7 @@ import { ReleaseNotes } from "./release-notes";
 import { MemberAccessEditor } from "./member-access-editor";
 import { SoloPolicySettings } from "./solo-policy-settings";
 import { PricingManager } from "./pricing-manager";
+import { ResearchSetup } from "./research-setup";
 import { ConnectionEditor } from "./connection-editor";
 
 import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
@@ -1182,6 +1183,20 @@ export default function Workspace() {
       };
     });
     return [...tasks, ...publications, ...briefs];
+  }
+  async function researchSetupRequest(body: unknown) {
+    const session = await supabase?.auth.getSession();
+    const token = session?.data.session?.access_token;
+    if (!token) throw new Error("Sign in to configure Research.");
+    const response = await fetch("/api/studio/research/setup", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+      body: JSON.stringify(body), signal: AbortSignal.timeout(30000),
+    });
+    const result = await response.json();
+    if (!response.ok) throw new Error(result.error || "Could not configure Research.");
+    if (result.state) await refresh();
+    return result;
   }
   async function pricingRequest(body?: unknown) {
     const session = await supabase?.auth.getSession();
@@ -3428,7 +3443,10 @@ export default function Workspace() {
               </section>
                   ) },
                   { title: "Verified pricing", content: (
+<>
+{mode === "live" && <ResearchSetup state={state} request={researchSetupRequest} disabled={!allowed("settings.manage")} demo={false} />}
 <PricingManager request={pricingRequest} demo={mode === "demo"} disabled={!allowed("settings.manage")} changed={refresh}/>
+</>
                   ) },
                   { title: "Generation activity", content: (
 <section className="s-panel s-recent-panel">

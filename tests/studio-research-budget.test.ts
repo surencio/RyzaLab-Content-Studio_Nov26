@@ -9,6 +9,7 @@ import {
 import {
   researchSetupPlan,
   saveResearchSetup,
+  workspaceResearchPrice,
 } from "../lib/studio/research-setup";
 import { initialState, DEMO_ACTOR } from "../lib/studio/seed";
 import { applyCommand } from "../lib/studio/engine";
@@ -447,4 +448,23 @@ test("each post may choose a lower named category or custom160c without changing
   assert.equal(custom.settings.monthlyCap, state.settings.monthlyCap);
   assert.deepEqual(custom.settings.reviewPolicy, policy);
   assert.deepEqual(custom.jobs, state.jobs);
+});
+
+test("hosted research setup prices the selected model from registered Studio rates", () => {
+  const { state, connection, capability } = fixture();
+  const model = "claude-configured-model";
+  const research = { ...connection, model };
+  state.settings.qualifiedRates = [{
+    provider: "anthropic", model, function: "ideas", currency: "USD",
+    inputCentsPerMillion: 400, outputCentsPerMillion: 2000,
+    maxInputBytes: 50000, maxOutputTokens: 3000, qualified: true,
+    source: "https://example.com/pricing", verifiedAt: now,
+  }];
+  const price = workspaceResearchPrice(state, research);
+  const plan = researchSetupPlan(state, research, { ...capability, model }, 128, 200, price);
+  assert.equal(plan.price.inputCentsPerMillion, 400);
+  assert.equal(plan.price.outputCentsPerMillion, 2000);
+  assert.equal(plan.cents, 260);
+  assert.equal(plan.fitsPackage, false);
+  assert.throws(() => workspaceResearchPrice(state, { ...research, model: "unpriced" }), /exact Claude model/);
 });

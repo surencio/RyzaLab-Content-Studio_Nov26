@@ -12,6 +12,17 @@ export const RESEARCH_PRICE = {
     "https://platform.claude.com/docs/en/agents-and-tools/tool-use/web-search-tool",
 } as const;
 
+export type ResearchPrice = {
+  model: string;
+  inputCentsPerMillion: number;
+  outputCentsPerMillion: number;
+  searchCents: number;
+  verifiedAt: string;
+  id: string;
+  tokenSource: string;
+  searchSource: string;
+};
+
 export const researchCapabilitySchema = z
   .object({
     model: z.string().min(1).max(150),
@@ -26,7 +37,7 @@ export const researchCapabilitySchema = z
 export const researchBudgetSchema = z
   .object({
     version: z.literal("output-envelope-v1"),
-    pricePreset: z.literal(RESEARCH_PRICE.id),
+    pricePreset: z.enum([RESEARCH_PRICE.id, "studio-verified-token-rates"]),
     contextTokens: z.number().int().positive().max(10000000),
     modelMaxOutputTokens: z.number().int().positive().max(1000000),
   })
@@ -41,6 +52,7 @@ export const researchBudgetSchema = z
 export function researchReservation(
   contextTokens: number,
   outputTokens: number,
+  price: Pick<ResearchPrice, "inputCentsPerMillion" | "outputCentsPerMillion" | "searchCents"> = RESEARCH_PRICE,
 ) {
   if (
     !Number.isSafeInteger(contextTokens) ||
@@ -55,11 +67,11 @@ export function researchReservation(
   const scaled =
     BigInt(contextTokens) *
       BigInt(passes) *
-      BigInt(RESEARCH_PRICE.inputCentsPerMillion) +
-    BigInt(outputTokens) * BigInt(RESEARCH_PRICE.outputCentsPerMillion);
+      BigInt(Math.ceil(price.inputCentsPerMillion)) +
+    BigInt(outputTokens) * BigInt(Math.ceil(price.outputCentsPerMillion));
   const tokenCents = Number((scaled + 999999n) / 1000000n);
   return {
-    cents: tokenCents + RESEARCH_PRICE.searchCents,
+    cents: tokenCents + price.searchCents,
     modelPasses: passes,
     contextTokens,
     outputTokens,
@@ -72,12 +84,9 @@ export function validResearchReservation(card: unknown) {
   if (
     !r ||
     r.provider !== "anthropic" ||
-    r.model !== RESEARCH_PRICE.model ||
     r.function !== "research" ||
     r.webSearchTool !== "web_search_20250305" ||
-    r.maxSearchUses !== 1 ||
-    r.inputCentsPerMillion !== RESEARCH_PRICE.inputCentsPerMillion ||
-    r.outputCentsPerMillion !== RESEARCH_PRICE.outputCentsPerMillion
+    r.maxSearchUses !== 1
   )
     return false;
   const budget = researchBudgetSchema.safeParse(r.researchBudget);
@@ -87,10 +96,18 @@ export function validResearchReservation(card: unknown) {
     r.maxOutputTokens > budget.data.modelMaxOutputTokens
   )
     return false;
+  const legacy = budget.data.pricePreset === RESEARCH_PRICE.id;
+  if (legacy && (r.model !== RESEARCH_PRICE.model ||
+    r.inputCentsPerMillion !== RESEARCH_PRICE.inputCentsPerMillion ||
+    r.outputCentsPerMillion !== RESEARCH_PRICE.outputCentsPerMillion)) return false;
+  if (typeof r.inputCentsPerMillion !== "number" || !Number.isFinite(r.inputCentsPerMillion) || r.inputCentsPerMillion < 0 ||
+    typeof r.outputCentsPerMillion !== "number" || !Number.isFinite(r.outputCentsPerMillion) || r.outputCentsPerMillion < 0)
+    return false;
+  const price = { inputCentsPerMillion: r.inputCentsPerMillion, outputCentsPerMillion: r.outputCentsPerMillion, searchCents: RESEARCH_PRICE.searchCents };
   try {
     return (
       r.fixedCents ===
-      researchReservation(budget.data.contextTokens, r.maxOutputTokens).cents
+      researchReservation(budget.data.contextTokens, r.maxOutputTokens, price).cents
     );
   } catch {
     return false;
