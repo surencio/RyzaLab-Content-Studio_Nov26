@@ -84,7 +84,8 @@ export function DraftAssistant({
     (job) =>
       job.contentId === content.id &&
       job.kind === "text" &&
-      job.outputContract === "draft_v1",
+      job.outputContract === "draft_v1" &&
+      !job.prompt.includes('"templateExportId":'),
   );
   const active = jobs.find(
     (job) => activeStates.has(job.state) && !hasWritingFollowup(state, job),
@@ -260,6 +261,12 @@ export function DraftAssistant({
                 ? "Check saved writing result — no new AI request"
                 : "Check writing status — no new AI request"}
           </button>
+          {["queued", "awaiting_confirmation"].includes(active.state) && (
+            <button className="s-btn" disabled={readOnly || busy}
+              onClick={() => void run({ type: "job.cancel", id: active.id }, "Writing request cancelled")}>
+              Cancel waiting request
+            </button>
+          )}
           {active.error && <p>{active.error}</p>}
           {statusError && <p role="alert">{statusError}</p>}
         </section>
@@ -518,47 +525,6 @@ export function DraftAssistant({
               </p>
             ))}
         </details>
-      )}
-      {active && (
-        <p role="status">
-          {active.state === "queued"
-            ? "Writing request is waiting to start."
-            : active.state === "running"
-              ? "Writing is in progress."
-              : active.state === "awaiting_confirmation"
-                ? "This request needs confirmation in AI & budgets."
-                : "This attempt is unresolved. Check its saved result or authorize a new writing attempt above."}
-        </p>
-      )}
-      {active && ["queued", "awaiting_confirmation"].includes(active.state) && (
-        <div className="s-actions">
-          {active.state === "awaiting_confirmation" && (
-            <button
-              className="s-btn"
-              disabled={readOnly || busy}
-              onClick={() =>
-                void run(
-                  { type: "job.confirm", id: active.id },
-                  "Writing request confirmed",
-                )
-              }
-            >
-              Confirm request
-            </button>
-          )}
-          <button
-            className="s-btn"
-            disabled={readOnly || busy}
-            onClick={() =>
-              void run(
-                { type: "job.cancel", id: active.id },
-                "Writing request cancelled",
-              )
-            }
-          >
-            Cancel waiting request
-          </button>
-        </div>
       )}
       {suggested?.candidate && (
         <div className="s-info-strip">

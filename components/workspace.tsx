@@ -4575,6 +4575,7 @@ function Editor({
                   local={local} revision={c.revision} selectionDisabled={readOnly || c.state !== "draft"}
                   onTemplateChange={local ? undefined : () => refresh(true)}
                   onConfirmFormat={local || readOnly ? undefined : id => send({ type: "job.confirm", id })}
+                  onCancelFormat={local || readOnly ? undefined : id => send({ type: "job.cancel", id })}
                   onAdapt={() => void generateSavedDraft(true)}
                   generationBusy={Boolean(generatingDraft) || busy}
                   adaptingSince={generatingDraft?.kind === "template" ? generatingDraft.startedAt : undefined}

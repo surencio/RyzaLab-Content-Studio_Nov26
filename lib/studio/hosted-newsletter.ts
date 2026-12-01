@@ -43,7 +43,7 @@ export async function hostedNewsletterOutline(db: StudioDatabase, id: string) {
 
 export function formattedNewsletterJob(state: StudioState, contentId: string, revision: number, templateId: string, jobId?: string) {
   return state.jobs.find(job => {
-    if ((jobId && job.id !== jobId) || job.contentId !== contentId || job.targetRevision !== revision || job.kind !== "text") return false;
+    if ((jobId && job.id !== jobId) || job.contentId !== contentId || job.targetRevision !== revision || job.kind !== "text" || job.state === "cancelled") return false;
     try { return JSON.parse(job.prompt).templateExportId === templateId; } catch { return false; }
   });
 }

@@ -96,7 +96,7 @@ export async function prepareHostedNewsletterExport(send: (command: Command) => 
 }
 
 export function NewsletterTemplateExport({
-  local = true, revision, selectionDisabled = false, onTemplateChange, contentId, title, text, children, onAdapt, generationBusy, adaptingSince, adaptDisabled, draftDirty, savingDraft, adaptError, unsavedImage, onFormatExport, onConfirmFormat,
+  local = true, revision, selectionDisabled = false, onTemplateChange, contentId, title, text, children, onAdapt, generationBusy, adaptingSince, adaptDisabled, draftDirty, savingDraft, adaptError, unsavedImage, onFormatExport, onConfirmFormat, onCancelFormat,
 }: {
   local?: boolean;
   revision?: number;
@@ -116,6 +116,7 @@ export function NewsletterTemplateExport({
   unsavedImage: boolean;
   onFormatExport: (templateId: string) => Promise<string>;
   onConfirmFormat?: (jobId: string) => Promise<unknown>;
+  onCancelFormat?: (jobId: string) => Promise<unknown>;
 }) {
   const [library, setLibrary] = useState<Library>({ templates: [], selected: null, outline: [] });
   const [busy, setBusy] = useState(false);
@@ -247,6 +248,16 @@ export function NewsletterTemplateExport({
               })}>
               {approval && onConfirmFormat ? `Approve up to $${(approval.estimate / 100).toFixed(2)} and download DOCX` : "Download newsletter DOCX"}
             </button>
+            {approval && onCancelFormat && (
+              <button type="button" className="s-btn" disabled={busy || generationBusy}
+                onClick={() => void perform(async () => {
+                  await onCancelFormat(approval.id);
+                  setLibrary(previous => ({ ...previous, formatJob: undefined }));
+                  setMessage("Formatting request cancelled. Your saved newsletter is available.");
+                })}>
+                Cancel formatting request
+              </button>
+            )}
             {local && <button type="button" className="s-btn s-primary" disabled={busy || generationBusy || unsavedImage || Boolean(structureIssue && draftDirty) || !text.trim()} onClick={() => void perform(() => download("pdf"))}>Download newsletter PDF</button>}
           </div>
           {(!local || structureIssue) && draftDirty && <p role="status">Save the draft before formatting it for download.</p>}
