@@ -239,3 +239,28 @@ test("hosted generated images attach only to the unchanged draft and settle once
   assert.equal(preserved.contents[0].media.imageUrl, draft.media.imageUrl);
   assert.equal(preserved.jobs[0].result, assetUrl);
 });
+
+test("Gemini image generation requests one square image and returns a validated JPEG", async (t) => {
+  const { runProvider } = await import("../lib/studio/providers");
+  const state = fixture();
+  const image = Buffer.from([255, 216, 255, 224, 0, 4, 1, 2, 255, 217]);
+  const model = "gemini-3-pro-image-preview";
+  const job = { ...state.jobs[0], kind: "image" as const, systemSnapshot: "Studio image guardrails." };
+  t.mock.method(globalThis, "fetch", async (url: Parameters<typeof fetch>[0], options?: RequestInit) => {
+    assert.equal(String(url), `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`);
+    const body = JSON.parse(String(options?.body));
+    assert.deepEqual(body.generationConfig, {
+      responseModalities: ["IMAGE"], imageConfig: { aspectRatio: "1:1", imageSize: "1K" },
+    });
+    assert.match(body.contents[0].parts[0].text, /Studio image guardrails/);
+    return Response.json({ candidates: [{ content: { parts: [
+      { inlineData: { mimeType: "image/jpeg", data: image.toString("base64") } },
+    ] } }] });
+  });
+  const result = await runProvider(job, {
+    id: "image", title: "Gemini", provider: "google", model, function: "image",
+    hasKey: true, status: "validated", updatedAt: now,
+  }, "fake-test-key");
+  assert.equal(result.mime, "image/jpeg");
+  assert.deepEqual(result.bytes, new Uint8Array(image));
+});

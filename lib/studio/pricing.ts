@@ -71,6 +71,15 @@ export function effectiveRates(state: StudioState): Rate[] {
     );
   return parsed.data;
 }
+const textFunctions = new Set(["ideas", "text", "review"]);
+export function rateFor(rates: Rate[], provider: string, model: string, kind: string) {
+  const matching = rates.filter(rate => rate.provider === provider && rate.model === model);
+  const exact = matching.find(rate => rate.function === kind);
+  if (exact || !textFunctions.has(kind)) return exact;
+  const shared = matching.find(rate => textFunctions.has(rate.function) && !rate.fixedCents);
+  return shared && { ...shared, function: kind as Rate["function"] };
+}
+
 export function frozenSystem(job:SystemContext){return job.systemSnapshot??renderSystem(job);}
 export function quote(
   state: StudioState,
@@ -96,12 +105,7 @@ export function quote(
       400,
       "Validate a connected provider credential before requesting a paid quote.",
     );
-  const card = rates.find(
-    (r) =>
-      r.provider === connection.provider &&
-      r.model === connection.model &&
-      r.function === input.kind,
-  );
+  const card = rateFor(rates, connection.provider, connection.model, input.kind);
   if (!card)
     throw new StudioError(
       503,
@@ -182,7 +186,6 @@ export function pricingSnapshotIsCurrent(snapshot: unknown, rates: Rate[]) {
   if (parsed.data.function === "ideas" && _quoteVersion !== "ideas-v2")
     return false;
   if(parsed.data.function === "research" && (_quoteVersion!=="research-envelope-v1" || !validResearchReservation(parsed.data)))return false;
-  return rates.some(
-    (current) => JSON.stringify(current) === JSON.stringify(parsed.data),
-  );
+  const current = rateFor(rates, parsed.data.provider, parsed.data.model, parsed.data.function);
+  return JSON.stringify(current) === JSON.stringify(parsed.data);
 }

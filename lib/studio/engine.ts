@@ -2064,7 +2064,7 @@ export function applyCommand(
         (ctx.demo
           ? s.connections.find((x) => x.function === c.kind)?.id
           : undefined);
-      if (boundConnection !== c.connectionId)
+      if (boundConnection !== c.connectionId && !(ctx.canonicalGeneration && c.kind === "image" && c.autoAttachImage))
         bad(
           "This connection is not the active workflow binding for this function. A permitted administrator must activate the desired mapping.",
         );
@@ -2106,7 +2106,7 @@ export function applyCommand(
       const allowance = (
         connection as typeof connection & { maxRequestCost?: number }
       ).maxRequestCost;
-      if (!allowance && !ctx.demo)
+      if (!allowance && !ctx.demo && !(ctx.canonicalGeneration && ctx.pricingSnapshot && s.settings.requestCap))
         bad(
           "This connection needs a validated conservative request allowance before paid generation.",
         );

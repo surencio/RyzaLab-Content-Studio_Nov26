@@ -1,3 +1,4 @@
+import { supportsStudioImage } from "./image-model";
 import {jobHasExcludedSupport} from "./source-policy";
 import {claudeUsage,type ClaudeUsage} from "./usage-cost";
 import { inspectClaudeResearchModel, discoverModels } from "./model-discovery";
@@ -33,9 +34,9 @@ export async function validateConnection(connection: Connection, key: string) {
     connection.provider === "anthropic"
       ? ["text", "ideas", "review", "research"]
       : connection.provider === "google"
-        ? ["text", "ideas", "review"]
+        ? ["text", "ideas", "review", "image"]
         : ["text", "ideas", "review", "image", "audio"];
-  if(connection.function==="image"&&!/^gpt-image-[a-z0-9.-]+$/i.test(connection.model))throw new StudioError(400,"The image adapter supports qualified OpenAI GPT Image models at 1024×1024, medium quality. Choose a supported image model rather than a text or legacy DALL-E model.");
+  if(connection.function==="image"&&!supportsStudioImage(connection.provider, connection.model))throw new StudioError(400,"Choose a supported OpenAI GPT Image or Gemini 3 Pro Image model.");
   if (!supported.includes(connection.function))
     throw new StudioError(
       400,
@@ -115,24 +116,21 @@ export async function runProvider(
       ],
     };
   } else if (job.kind === "image") {
-    if (connection.provider !== "openai")
-      throw new ProviderFailure(
-        false,
-        "Image adapter unavailable for this provider.",
-      );
-    if(!/^gpt-image-[a-z0-9.-]+$/i.test(connection.model))throw new ProviderFailure(false,"This image model is not supported by the qualified GPT Image adapter. No paid request was sent.");
-    url = "https://api.openai.com/v1/images/generations";
-    headers.authorization = `Bearer ${key}`;
-    body = {
-      model: connection.model,
-      prompt:
-        system +
-        "\nConcept image, no private details, no real installation claims. " +
-        job.prompt,
-      n: 1,
-      size: "1024x1024",
-      quality: "medium",
-    };
+    if (!supportsStudioImage(connection.provider, connection.model))
+      throw new ProviderFailure(false, "This image model is unavailable in Studio.");
+    const prompt = system + "\nConcept image, no private details, no real installation claims. " + job.prompt;
+    if (connection.provider === "google") {
+      url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(connection.model)}:generateContent`;
+      headers["x-goog-api-key"] = key;
+      body = {
+        contents: [{ parts: [{ text: prompt }] }],
+        generationConfig: { responseModalities: ["IMAGE"], imageConfig: { aspectRatio: "1:1", imageSize: "1K" } },
+      };
+    } else {
+      url = "https://api.openai.com/v1/images/generations";
+      headers.authorization = `Bearer ${key}`;
+      body = { model: connection.model, prompt, n: 1, size: "1024x1024", quality: "medium" };
+    }
   } else if (job.kind === "audio") {
     if (connection.provider !== "openai")
       throw new ProviderFailure(
@@ -249,6 +247,19 @@ export async function runProvider(
     return { text };
   }
   if (job.kind === "image") {
+    if (connection.provider === "google") {
+      const parts: unknown = json.candidates?.[0]?.content?.parts;
+      const images = (Array.isArray(parts) ? parts : []).filter(
+        part => typeof part?.inlineData?.mimeType === "string" && part.inlineData.mimeType.startsWith("image/"),
+      );
+      const image = images.length === 1 ? images[0].inlineData : undefined;
+      const bytes = Buffer.from(typeof image?.data === "string" ? image.data : "", "base64");
+      const png = image?.mimeType === "image/png" && bytes.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]));
+      const jpeg = image?.mimeType === "image/jpeg" && bytes.subarray(0, 3).equals(Buffer.from([255, 216, 255]));
+      if (bytes.length < 9 || bytes.length > 50 * 1024 * 1024 || (!png && !jpeg))
+        throw new ProviderFailure(true, "Gemini returned an unusable image. Check the saved outcome before a new paid request.");
+      return { bytes: new Uint8Array(bytes), mime: png ? "image/png" : "image/jpeg" };
+    }
     if (!json.data?.[0]?.b64_json)
       throw new ProviderFailure(
         true,

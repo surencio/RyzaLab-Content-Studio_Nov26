@@ -24,7 +24,7 @@ async function savedImage(db: StudioDatabase, draft: ReturnType<typeof newslette
   const id = studioAssetUrl.exec(draft.media.imageUrl)?.[1];
   if (!id) throw new StudioError(409, "Attach a saved Studio image before exporting with a template.");
   const { data: asset } = await db.from("studio_assets").select("object_path,mime").eq("id", id).eq("content_id", draft.id).maybeSingle();
-  if (!asset || asset.mime !== "image/png") throw new StudioError(409, "Attach a saved PNG image before exporting with this template.");
+  if (!asset || !["image/png", "image/jpeg"].includes(asset.mime)) throw new StudioError(409, "Attach a saved PNG or JPEG image before exporting with this template.");
   const { data, error } = await db.storage.from("studio-assets").download(asset.object_path);
   if (!data || error) throw new StudioError(503, "The saved newsletter image could not be loaded.");
   return { bytes: new Uint8Array(await data.arrayBuffer()), alt: draft.media.imageAlt, caption: draft.media.imageCaption };

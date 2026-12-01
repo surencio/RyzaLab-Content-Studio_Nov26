@@ -1,3 +1,4 @@
+import { supportsStudioImage } from "./image-model";
 import { requirePermission, StudioError } from "./permissions";
 import { resolvedConnection } from "./solo-quality";
 import type { Actor, Content, StudioState } from "./types";
@@ -14,7 +15,7 @@ export function draftImageBrief(draft: Content, direction: string, idea?: { titl
 }
 
 export function draftImageInput(state: StudioState, actor: Actor, input: {
-  contentId: string; expectedRevision: number; direction?: string; maximumCents: number; idempotencyKey: string;
+  connectionId?: string; contentId: string; expectedRevision: number; direction?: string; maximumCents: number; idempotencyKey: string;
 }) {
   const draft = state.contents.find(item => item.id === input.contentId && !item.deletedAt);
   if (!draft || draft.revision !== input.expectedRevision || draft.state !== "draft")
@@ -26,8 +27,10 @@ export function draftImageInput(state: StudioState, actor: Actor, input: {
     ["awaiting_confirmation", "queued", "running", "unknown"].includes(job.state) &&
     (job.idempotencyKey !== input.idempotencyKey || job.createdBy !== actor.email)))
     throw new StudioError(409, "Check the existing image request before generating again.");
-  const connectionId = resolvedConnection(state, draft.channel, "image");
-  if (!connectionId) throw new StudioError(409, "Configure and validate an Image connection first.");
+  const connectionId = input.connectionId || resolvedConnection(state, draft.channel, "image");
+  const connection = state.connections.find(item => item.id === connectionId && item.function === "image" &&
+    item.hasKey && item.status === "validated" && supportsStudioImage(item.provider, item.model));
+  if (!connection) throw new StudioError(409, "Select a validated Image connection.");
   const idea = state.ideas.find(item => item.id === draft.ideaId && item.channel === draft.channel);
   return {
     type: "job.enqueue" as const, kind: "image" as const, contentId: draft.id, channel: draft.channel,

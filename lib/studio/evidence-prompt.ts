@@ -1,6 +1,6 @@
 import {eligibleReferences} from "./source-policy";
 import type { Channel, StudioState } from "./types";
-import { readRates } from "./pricing";
+import { rateFor, readRates } from "./pricing";
 import { compileSystem } from "./system-context";
 import { agentContext } from "./agent-context";
 type Evidence = Record<string, any>;
@@ -57,13 +57,7 @@ export function evidencePrompt(
     rates =
       state.settings.qualifiedRates ??
       (typeof process === "undefined" ? [] : readRates());
-  const maximum =
-    rates.find(
-      (r) =>
-        r.provider === connection?.provider &&
-        r.model === connection?.model &&
-        r.function === kind,
-    )?.maxInputBytes || 24000;
+  const maximum = connection ? rateFor(rates, connection.provider, connection.model, kind)?.maxInputBytes || 24000 : 24000;
   const workflow = state.workflows.find(
     (w) => w.channel === channel && w.status === "active",
   );

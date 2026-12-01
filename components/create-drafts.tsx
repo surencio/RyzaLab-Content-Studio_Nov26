@@ -47,12 +47,13 @@ function DraftLane({ status, rows, open }: {
 }
 
 export function CreateDrafts({
-  contents, packages, schedules, channel, setChannel, layout, setLayout, open,
+  contents, packages, schedules, channel, setChannel, layout, setLayout, open, channels = ACTIVE_CHANNELS,
 }: {
   contents: Content[];
   packages: StudioState["packages"];
   schedules: StudioState["schedules"];
   channel: Channel | "All channels";
+  channels?: readonly Channel[];
   setChannel: (channel: Channel | "All channels") => void;
   layout: CreateLayout;
   setLayout: (layout: CreateLayout) => void;
@@ -107,7 +108,7 @@ export function CreateDrafts({
           onChange={event => { setQuery(event.target.value); setPage(0); }} /></label>
         <label>Channel<select value={channel}
           onChange={event => { setChannel(event.target.value as Channel | "All channels"); setPage(0); }}>
-          {["All channels", ...ACTIVE_CHANNELS].map(option => <option key={option}>{option}</option>)}
+          {["All channels", ...channels].map(option => <option key={option}>{option}</option>)}
         </select></label>
         <label>Status<select value={status} onChange={event => {
           setStatus(event.target.value as typeof status); setPage(0);

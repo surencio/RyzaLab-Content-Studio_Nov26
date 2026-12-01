@@ -1,3 +1,4 @@
+import { supportsStudioImage } from "./image-model";
 import { z } from "zod";
 import { rateSchema, type Rate } from "./pricing";
 import { requirePermission, StudioError } from "./permissions";
@@ -50,10 +51,9 @@ export function updateRates(
         "Media needs separate adapter evaluation.",
       );
     if (input.card.function === "image" && (
-      input.card.provider !== "openai" ||
-      !/^gpt-image-[a-z0-9.-]+$/i.test(input.card.model) ||
+      !supportsStudioImage(input.card.provider, input.card.model) ||
       !input.card.fixedCents
-    )) throw new StudioError(400, "Image pricing needs a supported OpenAI GPT Image model and a positive fixed reservation for 1024 × 1024, medium quality.");
+    )) throw new StudioError(400, "Image pricing needs a supported image model and a positive fixed reservation for one square image.");
     if(input.card.function === "research" && (!researchConfigSchema.safeParse(input.card).success || !validResearchReservation(input.card))) throw new StudioError(400,"Research needs an automatically calculated reservation. Use Research setup instead of entering a fixed amount.");
     const verified = Date.parse(input.card.verifiedAt);
     if (!Number.isFinite(verified) || verified > Date.parse(now))

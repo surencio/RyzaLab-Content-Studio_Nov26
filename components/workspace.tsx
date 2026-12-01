@@ -473,7 +473,8 @@ export default function Workspace() {
   const [dialog, setDialog] = useState<Dialog | null>(null);
   const [pipelineIdea,setPipelineIdea]=useState<{id:string;channel:Channel}|null>(null);
   const [pipelineFocus,setPipelineFocus]=useState("");
-  const [createSection, setCreateSection] = useState<"Drafts" | "Pipeline briefs" | "Newsletter">("Drafts");
+  const [createSection, setCreateSection] = useState<"Drafts" | "Pipeline briefs" | "Newsletter" | "Video">("Drafts");
+  const [videoChannel, setVideoChannel] = useState<Channel | "All channels">("All channels");
   const [createLayout, setCreateLayout] = useState<CreateLayout>("Editorial workspace");
   const [newsletterSelection, setNewsletterSelection] = useState<{ key: string; source?: string }>();
   const [calendarImportOpen,setCalendarImportOpen]=useState(false);
@@ -2443,7 +2444,7 @@ export default function Workspace() {
                 local={local}
                 quoteMedia={(command) => requestLocalAI<{ cost: number; model: string }>(command)}
                 run={execute}
-                back={() => {setCreateSection("Drafts");setSelected(null);setSearch("");setChannel(activeContent.channel);}}
+                back={() => {if (createSection !== "Video") setCreateSection("Drafts");setSelected(null);setSearch("");setChannel(activeContent.channel);}}
                 form={openForm}
                 onError={setLocalError}
                 refresh={(force=false) => refresh(!force)}
@@ -2458,7 +2459,7 @@ export default function Workspace() {
               <>
                 {notice.startsWith("Submitted for review")&&<div className="s-info-strip" role="status">Submitted for review — now under review.<button className="s-btn" onClick={()=>move("Reviews")}>View in Reviews</button></div>}
                 <nav className="s-create-tabs" aria-label="Create sections">
-                  {(["Drafts", "Pipeline briefs", ...(allowed("content.create", { channel: "Newsletter", account: "RyzaLab" }) ? ["Newsletter"] : [])] as (typeof createSection)[]).map(section => (
+                  {(["Drafts", "Pipeline briefs", "Video", ...(allowed("content.create", { channel: "Newsletter", account: "RyzaLab" }) ? ["Newsletter"] : [])] as (typeof createSection)[]).map(section => (
                     <button key={section} type="button" className="s-btn" aria-pressed={createSection === section}
                       onClick={() => setCreateSection(section)}>{section}</button>
                   ))}
@@ -2473,6 +2474,23 @@ export default function Workspace() {
                   <CreateDrafts contents={liveContents} packages={state.packages} schedules={state.schedules}
                     channel={channel} setChannel={setChannel} layout={createLayout} setLayout={setCreateLayout} open={openContent} />
                 </div>
+                {createSection === "Video" && (
+                  <section className="s-panel s-panel-padding" aria-label="Instagram and YouTube video workspace">
+                    <h2>Short-form video</h2>
+                    <p>Plan a 30-second to 2-minute vertical video for Instagram Reels or YouTube Shorts.</p>
+                    <div className="s-actions">
+                      {(["Instagram", "YouTube"] as const).filter(destination => allowed("content.create", {channel: destination})).map(destination => (
+                        <button type="button" className="s-btn" key={destination} disabled={readOnly || busy}
+                          onClick={() => newContent(undefined, undefined, destination, "Video")}>
+                          {destination === "Instagram" ? "Create Instagram Reel" : "Create YouTube Short"}
+                        </button>
+                      ))}
+                    </div>
+                    <CreateDrafts contents={liveContents.filter(draft => ["Instagram", "YouTube"].includes(draft.channel) && draft.format === "Video")}
+                      packages={state.packages} schedules={state.schedules} channel={videoChannel} channels={["Instagram", "YouTube"]}
+                      setChannel={setVideoChannel} layout={createLayout} setLayout={setCreateLayout} open={openContent} />
+                  </section>
+                )}
                 {createSection === "Pipeline briefs" && (
                   <ExistingPipeline key={`create:${pipelineFocus}`} initialId={pipelineFocus} state={state} channel={channel}
                     disabled={readOnly || busy} onIdeas={pipelineIdeas} onWrite={(brief, target) => void pipelineWrite(brief, target)} onImport={pipelineImport} />
@@ -4189,7 +4207,7 @@ function Editor({
   const documentLayout=parseDocumentLayout(documentLayoutFile?.extractedText);
   const [includeNewsletterImage,setIncludeNewsletterImage]=useState(true);
   const [exportPages,setExportPages]=useState<number>();
-  const [tab, setTab] = useState("Write");
+  const [tab, setTab] = useState(c.format === "Video" ? "Video & audio" : "Write");
   const [postPreview, setPostPreview] = useState(false);
   const [submitting,setSubmitting]=useState(false);
   const submitLock=useRef(false);
@@ -5002,6 +5020,8 @@ function Editor({
               <div className="s-info-strip">
                 <Video size={17} />
                 <span>
+                  {c.format === "Video" && ["Instagram", "YouTube"].includes(c.channel) &&
+                    `Planned duration: ${Math.round(media.scenes.reduce((total, item) => total + item.duration, 0))}s. Target: 30–120s. `}
                   Edit the complete scene plan and original source references.
                   Video rendering and voice generation need a configured
                   provider.

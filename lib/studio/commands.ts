@@ -174,7 +174,7 @@ export const commandSchema = z.discriminatedUnion("type", [
   command("idea.chooseTextAlternative", { ideaId: id, contentId: id }),
   command("content.generateImage", {
     contentId: id, expectedRevision: z.number().int().positive(),
-    direction: z.string().trim().max(1200).optional(), maximumCents: money, idempotencyKey: short,
+    connectionId: id.optional(), direction: z.string().trim().max(1200).optional(), maximumCents: money, idempotencyKey: short,
   }),
   command("content.generate", {
     contentId: id,

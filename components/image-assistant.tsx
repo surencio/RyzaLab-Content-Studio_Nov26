@@ -1,4 +1,5 @@
 "use client";
+import {supportsStudioImage} from "@/lib/studio/image-model";
 import {documentSections} from "@/lib/studio/document-sections";
 import {isLongForm} from "@/lib/studio/channel-writing";
 import {resolvedConnection} from "@/lib/studio/solo-quality";
@@ -43,12 +44,13 @@ export function ImageAssistant({
     ),
     [placement, setPlacement] = useState("hero"),
     [consent, setConsent] = useState(false);
-  const workflow = state.workflows.find(
-      (w) => w.channel === content.channel && w.status === "active",
-    ),
-    connection = state.connections.find(
-      (c) => c.id === resolvedConnection(state,content.channel,"image"),
-    );
+  const [selectedConnectionId, setSelectedConnectionId] = useState("");
+  const defaultConnectionId = resolvedConnection(state, content.channel, "image");
+  const connections = state.connections.filter(connection => connection.function === "image" &&
+    connection.hasKey && connection.status === "validated" && supportsStudioImage(connection.provider, connection.model));
+  const connection = hosted
+    ? connections.find(item => item.id === (selectedConnectionId || defaultConnectionId)) ?? connections[0]
+    : state.connections.find(item => item.id === defaultConnectionId);
   const qualified = state.settings.qualifiedRates?.find(
     (r) =>
       r.provider === connection?.provider &&
@@ -62,8 +64,8 @@ export function ImageAssistant({
       ?.maxRequestCost ||
     0;
   const configured =
-    connection?.provider === "openai" &&
-    /^gpt-image-[a-z0-9.-]+$/i.test(connection.model) &&
+    connection && (hosted || connection.provider === "openai") &&
+    supportsStudioImage(connection.provider, connection.model) &&
     connection.status === "validated" &&
     connection.hasKey &&
     maximum > 0;
@@ -108,9 +110,18 @@ export function ImageAssistant({
         {hosted ? "Uses the saved draft title and copy. A finished image is attached to the current draft when the saved revision still matches." :
           "Use one OpenAI image connection across posts, Blogs and Newsletters. Images are optional."}
       </p>
+      {hosted && connections.length > 0 && (
+        <label className="s-field">
+          Image model
+          <select value={connection?.id ?? ""} disabled={busy || !!pending}
+            onChange={event => { setSelectedConnectionId(event.target.value); setConsent(false); }}>
+            {connections.map(item => <option key={item.id} value={item.id}>{item.title} · {item.model}</option>)}
+          </select>
+        </label>
+      )}
       {!configured && (
         <p role="status">
-          In AI &amp; budgets, securely connect and validate OpenAI for Image,
+          In AI &amp; budgets, securely connect and validate a supported provider for Image,
           qualify its model/pricing, then map Image in this channel’s Workflow
           settings. Never paste an API key into a prompt.
         </p>
@@ -188,7 +199,7 @@ export function ImageAssistant({
               await run(
                 hosted ? {
                   type: "content.generateImage", contentId: content.id, expectedRevision: content.revision,
-                  direction: prompt, maximumCents: maximum, idempotencyKey: crypto.randomUUID(),
+                  connectionId: connection?.id, direction: prompt, maximumCents: maximum, idempotencyKey: crypto.randomUUID(),
                 } : {
                   type: "job.enqueue",
                   kind: "image",

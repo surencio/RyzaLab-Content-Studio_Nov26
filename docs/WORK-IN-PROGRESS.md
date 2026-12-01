@@ -621,3 +621,10 @@ All353 domain tests pass. Corrected a client-directive ordering error caught by 
 
 ### v0.3.39 verified egress-control release
 All353 domain tests, corrected production build/TypeScript, full production app and submission browsers pass. Focused refresh/cache-isolation and authorized-job browsers pass. Final SQL fixture verifies actual due work, leases, compact ownership/status, browser denial, no full private payload and no repeated wakeup for removed-channel recurrences. Ready for push; hosted SQL is NOT applied and rollout cannot be verified through this environment. Existing73GB usage will not be reclaimed by code changes. Migration remains separate; source/history retained, no paid calls or live publications.
+
+## Studio image providers, short-form video, and AI setup
+
+- Hosted images can select a validated OpenAI GPT Image or Gemini 3 Pro Image connection. Exact model pricing and workspace budget checks remain in effect. A live paid Gemini check is pending.
+- Create has a shared Video planning area for Instagram Reels and YouTube Shorts. Hosted clip generation and 30–120 second MP4 assembly remain pending.
+- A token-priced model can reuse its verified rate across Ideas, Text, and Review. Automatic verified pricing for newly configured models and a unified setup screen remain pending.
+- Keep this work local until the user explicitly confirms a push or deployment. Commits use hello@ryzalab.com.

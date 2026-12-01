@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { initialState, DEMO_ACTOR } from "../lib/studio/seed";
-import { quote, readRates, type Rate } from "../lib/studio/pricing";
+import { pricingSnapshotIsCurrent, quote, readRates, type Rate } from "../lib/studio/pricing";
 const rate: Rate = {
   provider: "openai",
   model: "test-model",
@@ -89,4 +89,16 @@ test("unqualified rate cards and oversized prompts fail closed", () => {
       ),
     /input limit/,
   );
+});
+
+
+test("one verified token rate covers compatible text functions for the same model", () => {
+  const state = fixture();
+  const input = { channel: "LinkedIn", kind: "ideas", connectionId: "c", prompt: "hello" };
+  const priced = quote(state, input, [rate]);
+  assert.equal(priced.pricingSnapshot.function, "ideas");
+  assert.equal(pricingSnapshotIsCurrent(priced.pricingSnapshot, [rate]), true);
+  assert.equal(pricingSnapshotIsCurrent(priced.pricingSnapshot, [{ ...rate, outputCentsPerMillion: 2000 }]), false);
+  assert.throws(() => quote(state, input, [{ ...rate, fixedCents: 3 }]), /No qualified/);
+  assert.throws(() => quote(state, { ...input, kind: "image" }, [rate]), /No qualified/);
 });

@@ -107,14 +107,30 @@ export async function newsletterWritingGuidance(bytes: Uint8Array) {
 
 type NewsletterImage = { bytes: Uint8Array; alt?: string; caption?: string };
 
+function newsletterImageSize(bytes: Buffer) {
+  if (bytes.length >= 33 && bytes.toString("ascii", 12, 16) === "IHDR" &&
+      bytes.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]))) {
+    return { width: bytes.readUInt32BE(16), height: bytes.readUInt32BE(20), extension: "png", mime: "image/png" };
+  }
+  if (bytes[0] !== 255 || bytes[1] !== 216) return;
+  let offset = 2;
+  while (offset + 3 < bytes.length && bytes[offset++] === 255) {
+    while (bytes[offset] === 255) offset++;
+    const marker = bytes[offset++];
+    if (marker === 217 || marker === 218 || offset + 1 >= bytes.length) return;
+    const length = bytes.readUInt16BE(offset);
+    if (length < 2 || offset + length > bytes.length) return;
+    if ([192, 193, 194, 195, 197, 198, 199, 201, 202, 203, 205, 206, 207].includes(marker) && length >= 8)
+      return { width: bytes.readUInt16BE(offset + 5), height: bytes.readUInt16BE(offset + 3), extension: "jpg", mime: "image/jpeg" };
+    offset += length;
+  }
+}
+
 async function embedNewsletterImage(zip: JSZip, document: Document, image: NewsletterImage) {
   const bytes = Buffer.from(image.bytes);
-  if (bytes.length < 33 || bytes.length > 50 * 1024 * 1024 ||
-      !bytes.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10])) ||
-      bytes.toString("ascii", 12, 16) !== "IHDR")
-    throw new StudioError(409, "The attached Studio image is not a readable PNG.");
-  const width = bytes.readUInt32BE(16), height = bytes.readUInt32BE(20);
-  if (!width || !height) throw new StudioError(409, "The attached image has invalid dimensions.");
+  const size = bytes.length <= 50 * 1024 * 1024 ? newsletterImageSize(bytes) : undefined;
+  if (!size?.width || !size.height) throw new StudioError(409, "The attached Studio image is not a readable PNG or JPEG.");
+  const { width, height, extension, mime } = size;
   const scale = Math.min(5.8 * 914400 / width, 3.5 * 914400 / height);
   const cx = Math.max(1, Math.round(width * scale)), cy = Math.max(1, Math.round(height * scale));
   const packageRelationships = "http://schemas.openxmlformats.org/package/2006/relationships";
@@ -124,9 +140,9 @@ async function embedNewsletterImage(zip: JSZip, document: Document, image: Newsl
   const rels = parsePart(await zip.file(relPath)?.async("string") ?? `<Relationships xmlns="${packageRelationships}"/>`);
   const usedIds = new Set(elements(rels.documentElement!).map((item) => item.getAttribute("Id")));
   let index = 1;
-  while (usedIds.has(`rIdStudioImage${index}`) || zip.file(`word/media/studio-image-${index}.png`)) index++;
+  while (usedIds.has(`rIdStudioImage${index}`) || zip.file(`word/media/studio-image-${index}.${extension}`)) index++;
   const id = `rIdStudioImage${index}`;
-  const path = `media/studio-image-${index}.png`;
+  const path = `media/studio-image-${index}.${extension}`;
   const relationship = rels.createElementNS(packageRelationships, "Relationship");
   relationship.setAttribute("Id", id);
   relationship.setAttribute("Type", `${officeRelationships}/image`);
@@ -139,7 +155,7 @@ async function embedNewsletterImage(zip: JSZip, document: Document, image: Newsl
   const types = parsePart(await zip.file("[Content_Types].xml")!.async("string"));
   const entry = types.createElementNS(types.documentElement!.namespaceURI, "Override");
   entry.setAttribute("PartName", `/word/${path}`);
-  entry.setAttribute("ContentType", "image/png");
+  entry.setAttribute("ContentType", mime);
   types.documentElement!.appendChild(entry);
   zip.file("[Content_Types].xml", serializer.serializeToString(types));
 

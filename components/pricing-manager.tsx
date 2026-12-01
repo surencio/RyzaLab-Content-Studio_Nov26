@@ -233,7 +233,7 @@ export function PricingManager({
         >
           <p>
             Verify current provider pricing and adapter limits yourself. This
-            records your qualification. For images, enter a fixed reservation covering one 1024 × 1024 medium-quality image and its text input.
+            records your qualification. For images, enter a fixed reservation covering one square image and its text input. Studio requests OpenAI medium quality or Gemini 1K.
           </p>
           <fieldset
             disabled={busy}
