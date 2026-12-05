@@ -125,6 +125,8 @@ import { stageSummary } from "@/lib/studio/stages";
 import { SlideLayerEditor, SlideLayerPreview } from "./slide-layers";
 import { StudioOperations } from "./studio-operations";
 import { StudioAnalytics } from "./studio-analytics";
+import { scopeProjection } from "@/lib/studio/editorial-projection";
+import { EDITORIAL_PROJECTION_FIXTURE } from "@/lib/studio/editorial-projection.fixture";
 import { IdeaGenerationStatus } from "./idea-generation-status";
 import { IdeasBrowser } from "./ideas-browser";
 import { GenerationActivity } from "./generation-activity";
@@ -2274,7 +2276,19 @@ export default function Workspace() {
             />
           )}
           {page === "Analytics" && (
-            <StudioAnalytics state={state} channel={channel} />
+            <StudioAnalytics
+              state={state}
+              channel={channel}
+              editorial={
+                mode === "live"
+                  ? null
+                  : scopeProjection(
+                      EDITORIAL_PROJECTION_FIXTURE,
+                      new Set(state.contents.map((c) => c.id)),
+                      allowed("users.manage"),
+                    )
+              }
+            />
           )}
           {page === "Account & appearance" && (
             <section className="s-panel s-account-panel">
