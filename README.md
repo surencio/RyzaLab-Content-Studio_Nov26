@@ -122,6 +122,22 @@ Timezone defaults New York. Unmatched review/task routing uses founder, with ini
 
 See `docs/HOSTING-COMPARISON.md` before selecting web/worker hosting. No host migration or production database change has been performed. The user has authorized replacing the existing website with the review-first preview; see `docs/PREVIEW-RELEASE.md` for deployment boundaries.
 
+## Editorial publication projection (read-only)
+
+Analytics can show production publication facts from the editorial pipeline
+(`lib/studio/editorial-projection.ts`, spec `ryzalab-platform/docs/specs/EDITORIAL_PUBLISHING_STUDIO_INTEGRATION_v0.1.md` §7).
+It is read-only: Studio never publishes, schedules or edits these records, and it holds no LinkedIn credentials.
+
+- `parseProjection` rejects unknown schema versions, credential-like or raw provider fields, unissued tracking routes,
+  orphan reshares, and any value on a missing, unavailable, expired or not-yet-due measurement.
+- `refreshProjection` is idempotent for the same snapshot and rejects older, conflicting or regressing snapshots
+  (a published post cannot fall back to scheduled; a deletion is a new state, not lost history).
+- `scopeProjection` shows a viewer only records mapped to Studio content they can read; unmapped records are admin-only.
+- Reshares that reuse the Company Page link count as publications, not as extra tracked links or acquisitions.
+
+Demo and local modes show `editorial-projection.fixture.ts`, reconstructed by hand from `ryzalab-content` records and
+labelled as fixture data in the UI. Live mode shows nothing until an exporter-backed source is admitted.
+
 ## Validation
 
 ```sh

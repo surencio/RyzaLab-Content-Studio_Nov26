@@ -293,7 +293,25 @@ async function main() {
       .getByRole("heading", { name: "Content by channel", exact: true })
       .waitFor();
     await page.getByLabel("Activity period", { exact: true }).selectOption("7");
-    await page.getByText("Not connected", { exact: true }).waitFor();
+    // Demo mode shows the labeled, reconstructed read-only editorial projection
+    // instead of the "Not connected" placeholder. It must never present fixture data as live.
+    await page
+      .getByRole("heading", { name: "Editorial publications", exact: true })
+      .waitFor();
+    const provenance = await page
+      .getByTestId("editorial-provenance")
+      .innerText();
+    assert.match(provenance, /Fixture data \(reconstructed from source records\), not a live feed/);
+    assert.match(provenance, /Read-only/);
+    await page.getByText("Planned, not scheduled", { exact: true }).waitFor();
+    assert.equal(
+      await page.getByRole("row").filter({ hasText: "Founder reshare" }).count(),
+      2,
+    );
+    assert.ok(
+      !(await page.locator(".s-analytics-route").innerText()).includes("views for this link: 0"),
+      "unavailable views must not render as zero",
+    );
     await page.screenshot({
       path: "/tmp/studio-analytics.png",
       fullPage: true,

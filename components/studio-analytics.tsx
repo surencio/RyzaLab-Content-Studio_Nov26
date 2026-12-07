@@ -2,6 +2,11 @@
 import { useState } from "react";
 import type { StudioState, Channel } from "@/lib/studio/types";
 import { studioAnalytics } from "@/lib/studio/analytics";
+import {
+  summarizeProjection,
+  type EditorialProjection,
+} from "@/lib/studio/editorial-projection";
+import { EditorialPublications } from "./studio-editorial-publications";
 const currency = (v: number) =>
   new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(
     v / 100,
@@ -9,9 +14,12 @@ const currency = (v: number) =>
 export function StudioAnalytics({
   state,
   channel,
+  editorial = null,
 }: {
   state: StudioState;
   channel: Channel | "All channels";
+  /** Read-only production projection, already scoped to this viewer. */
+  editorial?: EditorialProjection | null;
 }) {
   const [days, setDays] = useState(30);
   const data = studioAnalytics(state, channel, days);
@@ -168,14 +176,18 @@ export function StudioAnalytics({
           </small>
         </section>
       </div>
-      <section className="s-panel s-analytics-section">
-        <h2>Social performance</h2>
-        <p>
-          Views, impressions, clicks, followers and engagement:{" "}
-          <strong>Not connected</strong>. No social performance numbers are
-          estimated or fabricated.
-        </p>
-      </section>
+      {editorial ? (
+        <EditorialPublications summary={summarizeProjection(editorial)} />
+      ) : (
+        <section className="s-panel s-analytics-section">
+          <h2>Social performance</h2>
+          <p>
+            Views, impressions, clicks, followers and engagement:{" "}
+            <strong>Not connected</strong>. No social performance numbers are
+            estimated or fabricated.
+          </p>
+        </section>
+      )}
     </div>
   );
 }
