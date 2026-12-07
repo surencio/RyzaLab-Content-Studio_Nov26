@@ -554,3 +554,47 @@ test("T13 the projection exposes no publishing action", () => {
     mod.join(","),
   );
 });
+
+test("codex P1: overlapping or cumulative windows for one route metric are not summed", () => {
+  const p = synthetic();
+  const base = p.observations[2];
+  p.observations.push({
+    ...base,
+    window_end: "2026-12-01T00:00:00Z",
+    value: 25,
+  });
+  const s = summarizeProjection(parsed(p));
+  assert.equal(
+    s.routes.find((r) => r.tracking_key === "example-key")!.metrics
+      .content_views,
+    null,
+  );
+  const q = synthetic();
+  q.observations.push({
+    ...q.observations[2],
+    window_start: "2026-11-24T00:00:00Z",
+    window_end: "2026-12-01T00:00:00Z",
+    value: 5,
+  });
+  assert.equal(
+    summarizeProjection(parsed(q)).routes.find(
+      (r) => r.tracking_key === "example-key",
+    )!.metrics.content_views,
+    25,
+    "disjoint, comparable windows may be summed",
+  );
+  const v = synthetic();
+  v.observations.push({
+    ...v.observations[2],
+    window_start: "2026-11-24T00:00:00Z",
+    window_end: "2026-12-01T00:00:00Z",
+    value: 5,
+    definition_version: 2,
+  });
+  assert.equal(
+    summarizeProjection(parsed(v)).routes.find(
+      (r) => r.tracking_key === "example-key",
+    )!.metrics.content_views,
+    null,
+  );
+});

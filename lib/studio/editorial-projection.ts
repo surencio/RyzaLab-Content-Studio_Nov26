@@ -370,7 +370,17 @@ export function summarizeProjection(p: EditorialProjection) {
     obs: ProjectionObservation[],
     metric: string,
   ): number | null => {
-    const hits = obs.filter((o) => o.metric === metric);
+    const hits = obs
+      .filter((o) => o.metric === metric)
+      .sort((a, b) => Date.parse(a.window_start) - Date.parse(b.window_start));
+    // Sum only disjoint windows under one definition; cumulative or overlapping
+    // snapshots (T+7 and T+14 of the same route) would double-count.
+    for (let i = 1; i < hits.length; i++) {
+      if (hits[i].definition_version !== hits[0].definition_version)
+        return null;
+      if (Date.parse(hits[i].window_start) < Date.parse(hits[i - 1].window_end))
+        return null;
+    }
     return sumIfAll(hits.map((o) => (o.state === "observed" ? o.value : null)));
   };
   const routes = p.distributions.map((d) => {
